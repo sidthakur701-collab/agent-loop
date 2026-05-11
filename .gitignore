@@ -1,0 +1,9 @@
+node_modules/
+.env
+session-data/
+*.log
+dist/
+posted-log.json
+debug-*.js
+*.png
+*.jpg

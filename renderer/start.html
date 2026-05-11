@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silk</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #080d05;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: -apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif;
+      overflow: hidden;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+
+    /* Subtle radial glow behind logo */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -60%);
+      width: 600px;
+      height: 600px;
+      background: radial-gradient(ellipse at center, rgba(120, 200, 60, 0.08) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .container {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0;
+      animation: fadeIn 1.2s ease-out forwards;
+      opacity: 0;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .logo-wrap {
+      width: 160px;
+      height: 160px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .logo-wrap img {
+      width: 140px;
+      height: 140px;
+      object-fit: contain;
+      object-position: center;
+      filter: drop-shadow(0 0 32px rgba(120, 200, 60, 0.35));
+      animation: pulse 4s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { filter: drop-shadow(0 0 32px rgba(120, 200, 60, 0.35)); }
+      50%       { filter: drop-shadow(0 0 48px rgba(120, 200, 60, 0.55)); }
+    }
+
+    .wordmark {
+      margin-top: 28px;
+      font-size: 13px;
+      letter-spacing: 10px;
+      font-weight: 300;
+      color: rgba(255,255,255,0.85);
+      text-transform: uppercase;
+      text-indent: 10px; /* compensate for letter-spacing on last char */
+    }
+
+    .divider {
+      width: 40px;
+      height: 1px;
+      background: linear-gradient(to right, transparent, rgba(120,200,60,0.5), transparent);
+      margin: 22px auto;
+    }
+
+    .slogan {
+      font-size: 13px;
+      color: rgba(255,255,255,0.35);
+      letter-spacing: 1.5px;
+      font-weight: 300;
+      text-align: center;
+    }
+
+    .version {
+      position: fixed;
+      bottom: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      color: rgba(255,255,255,0.15);
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+
+    /* Spinner — shows while LinkedIn loads */
+    .spinner {
+      position: fixed;
+      bottom: 52px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 20px;
+      height: 20px;
+      border: 1.5px solid rgba(120,200,60,0.15);
+      border-top-color: rgba(120,200,60,0.6);
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    @keyframes spin { to { transform: translateX(-50%) rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <div class="logo-wrap">
+      <img src="../silk-logo-icon.png" alt="Silk" />
+    </div>
+    <div class="wordmark">S I L K</div>
+    <div class="divider"></div>
+    <div class="slogan">Smooth. Silent. Social.</div>
+  </div>
+
+  <div class="spinner"></div>
+  <div class="version">by Tablon &nbsp;·&nbsp; v0.1</div>
+
+</body>
+</html>

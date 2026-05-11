@@ -1,0 +1,52 @@
+{
+  "company": {
+    "name": "Tablon B2B",
+    "id": "31243157",
+    "url": "https://www.linkedin.com/company/31243157/",
+    "adminUrl": "https://www.linkedin.com/company/31243157/admin/dashboard/?createPageAssets=true"
+  },
+  "flow": {
+    "openComposer": [
+      {
+        "step": 1,
+        "action": "navigate",
+        "url": "https://www.linkedin.com/company/31243157/admin/dashboard/?createPageAssets=true"
+      },
+      {
+        "step": 2,
+        "action": "click",
+        "selector": "button",
+        "match": "innerText === 'Create'",
+        "waitAfterMs": 2000
+      },
+      {
+        "step": 3,
+        "action": "click",
+        "selector": "li a",
+        "match": "innerText.startsWith('Start a post')",
+        "eventSequence": ["mousedown", "mouseup", "click"],
+        "waitAfterMs": 1500
+      }
+    ],
+    "editor": {
+      "selector": "[contenteditable='true'][data-placeholder]",
+      "placeholder": "What do you want to talk about?"
+    },
+    "addMedia": {
+      "selector": "button[aria-label='Add media']",
+      "fileInputId": "media-editor-file-selector__file-input",
+      "fileInputSelector": "#media-editor-file-selector__file-input",
+      "accepts": "image/gif,image/jpeg,image/jpg,image/png,image/webp,video/*"
+    },
+    "postButton": {
+      "selector": "button",
+      "match": "innerText.trim() === 'Post'"
+    }
+  },
+  "notes": [
+    "Create button is a <button> on the main page",
+    "Start a post is an <a> inside a <li> — needs mousedown+mouseup+click sequence",
+    "File input only appears AFTER clicking Add media button",
+    "File input id: media-editor-file-selector__file-input"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "platforms": {
+    "linkedin": {
+      "companies": {
+        "tablon-b2b": {
+          "id": "31243157",
+          "name": "Tablon B2B",
+          "url": "https://www.linkedin.com/company/31243157/"
+        }
+      },
+      "defaultCompany": "tablon-b2b"
+    }
+  }
+}

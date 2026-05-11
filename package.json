@@ -1,0 +1,24 @@
+{
+  "name": "tablon-silk",
+  "productName": "Silk",
+  "version": "0.1.0",
+  "description": "Silk — Tablon's AI-powered social media browser",
+  "main": "main.js",
+  "bin": {
+    "silk": "./cli.js"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev"
+  },
+  "dependencies": {
+    "chokidar": "^3.6.0",
+    "commander": "^12.0.0",
+    "dotenv": "^16.0.0",
+    "openai": "^4.47.0",
+    "patchright": "^1.59.4"
+  },
+  "devDependencies": {
+    "electron": "^30.0.0"
+  }
+}

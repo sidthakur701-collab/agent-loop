@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Silk</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #080d05;
+      width: 100vw; height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Poppins', -apple-system, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    /* ── Background glow ── */
+    .bg-glow {
+      position: fixed; inset: 0;
+      background: radial-gradient(ellipse 70% 60% at 50% 48%, rgba(80,150,30,0.07) 0%, transparent 70%);
+      animation: glowPulse 5s ease-in-out infinite;
+      pointer-events: none;
+    }
+    @keyframes glowPulse {
+      0%,100% { opacity: 0.8; }
+      50%      { opacity: 1.2; }
+    }
+
+    /* ── Main container ── */
+    .container {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: rise 1s cubic-bezier(0.16,1,0.3,1) forwards;
+      opacity: 0; transform: translateY(24px);
+    }
+    @keyframes rise { to { opacity:1; transform:translateY(0); } }
+
+    /* ── Logo ring animations ── */
+    .logo-wrap {
+      position: relative;
+      width: 340px; height: 340px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Expanding pulse rings */
+    .ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 1px solid rgba(90,160,35,0.25);
+      animation: ringPulse 3s ease-out infinite;
+    }
+    .ring-1 { width: 200px; height: 200px; animation-delay: 0s; }
+    .ring-2 { width: 260px; height: 260px; animation-delay: 1s; }
+    .ring-3 { width: 320px; height: 320px; animation-delay: 2s; }
+
+    @keyframes ringPulse {
+      0%   { opacity: 0.6; transform: scale(0.85); }
+      80%  { opacity: 0; transform: scale(1.15); }
+      100% { opacity: 0; transform: scale(1.15); }
+    }
+
+    /* Slow rotating dashed ring */
+    .orbit-ring {
+      position: absolute;
+      width: 280px; height: 280px;
+      border-radius: 50%;
+      border: 1px dashed rgba(90,160,35,0.18);
+      animation: slowRotate 18s linear infinite;
+    }
+    @keyframes slowRotate { to { transform: rotate(360deg); } }
+
+    /* Orbiting dot */
+    .orbit-dot {
+      position: absolute;
+      top: -3px; left: 50%;
+      transform: translateX(-50%);
+      width: 5px; height: 5px;
+      border-radius: 50%;
+      background: rgba(120,200,50,0.7);
+      box-shadow: 0 0 8px rgba(120,200,50,0.8);
+    }
+
+    /* Logo */
+    .logo {
+      width: 220px; height: 220px;
+      object-fit: contain;
+      filter: drop-shadow(0 0 40px rgba(90,160,35,0.55));
+      animation: breathe 4s ease-in-out infinite;
+      position: relative; z-index: 2;
+    }
+    @keyframes breathe {
+      0%,100% { filter: drop-shadow(0 0 40px rgba(90,160,35,0.55)); }
+      50%      { filter: drop-shadow(0 0 70px rgba(90,160,35,0.8)); }
+    }
+
+    /* ── Text ── */
+    .wordmark {
+      margin-top: 32px;
+      font-size: 15px;
+      letter-spacing: 14px;
+      font-weight: 200;
+      color: rgba(255,255,255,0.75);
+      text-transform: uppercase;
+      text-indent: 14px;
+      animation: fadeIn 1s ease 0.4s both;
+    }
+    .rule {
+      width: 44px; height: 1px;
+      background: linear-gradient(to right, transparent, rgba(90,160,35,0.6), transparent);
+      margin: 24px auto;
+      animation: fadeIn 1s ease 0.6s both;
+    }
+    .slogan {
+      font-size: 12px;
+      color: rgba(255,255,255,0.22);
+      letter-spacing: 3.5px;
+      font-weight: 300;
+      animation: fadeIn 1s ease 0.7s both;
+    }
+    @keyframes fadeIn {
+      from { opacity:0; transform:translateY(6px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+
+    /* ── Enter button ── */
+    .enter-btn {
+      margin-top: 56px;
+      padding: 14px 52px;
+      background: transparent;
+      border: 1px solid rgba(90,160,35,0.35);
+      border-radius: 100px;
+      color: rgba(255,255,255,0.55);
+      font-size: 11px;
+      letter-spacing: 3.5px;
+      text-transform: uppercase;
+      font-family: 'Poppins', sans-serif;
+      font-weight: 300;
+      cursor: pointer;
+      transition: background 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+      animation: fadeIn 1s ease 1s both;
+      pointer-events: all;
+      position: relative;
+      z-index: 10;
+    }
+    .enter-btn:hover {
+      background: rgba(90,160,35,0.1);
+      border-color: rgba(90,160,35,0.7);
+      color: rgba(255,255,255,0.95);
+      box-shadow: 0 0 32px rgba(90,160,35,0.2), inset 0 0 20px rgba(90,160,35,0.05);
+    }
+    .enter-btn:active {
+      transform: scale(0.96);
+      background: rgba(90,160,35,0.18);
+    }
+
+    /* ── Version ── */
+    .version {
+      position: fixed; bottom: 28px;
+      font-size: 10px; color: rgba(255,255,255,0.1);
+      letter-spacing: 2px; font-weight: 300;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-glow"></div>
+
+  <div class="container">
+    <div class="logo-wrap">
+      <!-- Pulse rings -->
+      <div class="ring ring-1"></div>
+      <div class="ring ring-2"></div>
+      <div class="ring ring-3"></div>
+      <!-- Rotating dashed orbit -->
+      <div class="orbit-ring">
+        <div class="orbit-dot"></div>
+      </div>
+      <!-- Logo -->
+      <img class="logo" src="../silk-logo-transparent.png" alt="Silk" />
+    </div>
+
+    <div class="wordmark">S I L K</div>
+    <div class="rule"></div>
+    <div class="slogan">Smooth. Silent. Social.</div>
+    <button class="enter-btn" id="enterBtn">Enter Silk</button>
+  </div>
+
+  <div class="version">by Tablon &nbsp;·&nbsp; v0.1</div>
+
+  <script>
+    // ── Sounds via Web Audio API — no external files needed ──────
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playTone(freq, type, duration, vol, fadeIn = 0.01) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.type = type; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(vol, ctx.currentTime + fadeIn);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.start(); osc.stop(ctx.currentTime + duration);
+    }
+
+    // Subtle ambient intro squeak on load
+    setTimeout(() => {
+      playTone(880, 'sine', 0.4, 0.04, 0.02);
+      setTimeout(() => playTone(1100, 'sine', 0.3, 0.025, 0.02), 150);
+      setTimeout(() => playTone(660, 'sine', 0.5, 0.02, 0.05), 280);
+    }, 800);
+
+    // Hover sound on Enter button
+    const btn = document.getElementById('enterBtn');
+    btn.addEventListener('mouseenter', () => playTone(1200, 'sine', 0.12, 0.03, 0.01));
+    btn.addEventListener('click', () => {
+      playTone(880, 'sine', 0.08, 0.04);
+      setTimeout(() => playTone(1100, 'sine', 0.15, 0.03), 60);
+      setTimeout(() => window.silk.enter(), 160);
+    });
+  </script>
+
+</body>
+</html>
