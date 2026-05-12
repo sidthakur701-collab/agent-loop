@@ -214,23 +214,23 @@
     function pad(n) { return String(Math.floor(Math.abs(n))).padStart(2, '0'); }
     function fmt(s)  { return `${pad(s/60)}:${pad(s%60)}`; }
 
-    function startElapsed() {
+    function startElapsed(label) {
       clearInterval(timerInterval);
       const t0 = Date.now();
-      document.getElementById('timer-label').textContent = 'elapsed';
+      document.getElementById('timer-label').textContent = label || 'this step';
       timerInterval = setInterval(() => {
         document.getElementById('timer').textContent = fmt(Math.floor((Date.now()-t0)/1000));
       }, 1000);
     }
 
-    function startCountdown(secs) {
+    function startCountdown(secs, label) {
       clearInterval(timerInterval);
       const end = Date.now() + secs * 1000;
-      document.getElementById('timer-label').textContent = 'next post';
+      document.getElementById('timer-label').textContent = label || 'remaining';
       timerInterval = setInterval(() => {
         const rem = Math.max(0, Math.ceil((end - Date.now()) / 1000));
         document.getElementById('timer').textContent = fmt(rem);
-        if (rem === 0) clearInterval(timerInterval);
+        if (rem === 0) { clearInterval(timerInterval); document.getElementById('timer-label').textContent = '—'; }
       }, 500);
     }
 
@@ -262,7 +262,6 @@
       }
 
       if (type === 'step') {
-        // Go live immediately — CLI may send 'step' before 'start' arrives
         if (state !== 'live') {
           state = 'live'; setDot('live');
           document.getElementById('btn-start').disabled = true;
@@ -272,15 +271,23 @@
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || '—';
         setTimerClass('live');
-        startElapsed();
+        startElapsed('this step');
+      }
+
+      // countdown — known-duration wait (e.g. tag search, between posts)
+      if (type === 'countdown') {
+        document.getElementById('person').textContent = person || '—';
+        document.getElementById('step').textContent   = step   || '—';
+        setTimerClass('live');
+        startCountdown(countdown, data.label || 'remaining');
       }
 
       if (type === 'pause_between') {
         setDot('live');
         document.getElementById('person').textContent = '—';
-        document.getElementById('step').textContent   = 'Pause between posts';
+        document.getElementById('step').textContent   = 'Waiting before next post';
         setTimerClass('live');
-        startCountdown(countdown || 30);
+        startCountdown(countdown || 30, 'next post');
       }
 
       if (type === 'paused') {

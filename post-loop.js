@@ -334,6 +334,7 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
     await human.typePage(page, realName);
     // Drift mouse while LinkedIn loads tag results — check for pause signal mid-wait
     const tagWaitMs = 20000 + Math.random() * 3000;
+    await hudUpdate({ type: 'countdown', person: realName, step: 'Waiting for tag results...', countdown: Math.round(tagWaitMs / 1000), label: 'results in' }).catch(() => {});
     await Promise.race([
       human.idleDriftPage(page, tagWaitMs),
       (async () => {
