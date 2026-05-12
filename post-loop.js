@@ -608,6 +608,15 @@ async function run() {
   const page = browser.contexts().flatMap(c => c.pages()).find(p => p.url().includes('linkedin.com'));
   if (!page) return log.warn('LinkedIn not open. Open Silk → click LinkedIn first.');
 
+  // Fetch window bounds so human.js can sync OS cursor to screen coordinates
+  const boundsRes = await sendCommand({ platform: 'linkedin', action: 'get_bounds' });
+  if (boundsRes.ok) {
+    human.setWindowBounds(boundsRes.result);
+    log.info(`[cursor] Window at (${boundsRes.result.x}, ${boundsRes.result.y}) — OS cursor sync active`);
+  } else {
+    log.warn('[cursor] Could not get window bounds — OS cursor sync disabled');
+  }
+
   await initCursorRef(); // baseline cursor position for guard
 
   let count = 0;

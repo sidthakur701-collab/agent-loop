@@ -1,5 +1,28 @@
 // Human simulation layer — every interaction indistinguishable from a real user
 
+// ── OS cursor sync (robotjs) ──────────────────────────────────────
+// Translates BrowserView page coords → screen coords and moves the real cursor.
+// This makes Bezier moves visible on screen without affecting Patchright's CDP events.
+
+let robot = null;
+try { robot = require('robotjs'); robot.setMouseDelay(0); } catch (_) {}
+
+// Window bounds supplied by post-loop.js at startup — updated once per session
+let _winBounds = null; // { x, y, width, height }
+const TOOLBAR_H = 76;
+
+function setWindowBounds(bounds) { _winBounds = bounds; }
+
+function syncCursor(pageX, pageY) {
+  if (!robot || !_winBounds) return;
+  try {
+    robot.moveMouse(
+      Math.round(_winBounds.x + pageX),
+      Math.round(_winBounds.y + TOOLBAR_H + pageY),
+    );
+  } catch (_) {}
+}
+
 // ── Delays ────────────────────────────────────────────────────────
 
 function delay(min = 300, max = 900) {
@@ -156,7 +179,14 @@ async function idleDriftPage(page, durationMs) {
   while (Date.now() < end) {
     const tx = Math.max(100, Math.min(1300, cx + (Math.random() - 0.5) * 120));
     const ty = Math.max(80,  Math.min(800,  cy + (Math.random() - 0.5) * 80));
-    await page.mouse.move(tx, ty, { steps: 3 + Math.floor(Math.random() * 5) });
+    const steps = 3 + Math.floor(Math.random() * 5);
+    for (let i = 1; i <= steps; i++) {
+      const ix = cx + (tx - cx) * (i / steps);
+      const iy = cy + (ty - cy) * (i / steps);
+      await page.mouse.move(ix, iy);
+      syncCursor(ix, iy);
+      await delay(20, 50);
+    }
     cx = tx; cy = ty;
     const pause = delay(150, 700);
     if (Date.now() + 150 >= end) break;
@@ -169,7 +199,7 @@ async function idleDriftPage(page, durationMs) {
 
 let _pageX = 600, _pageY = 400; // tracked cursor position for page-based calls
 
-// Bezier mouse move via Playwright page.mouse
+// Bezier mouse move via Playwright page.mouse + OS cursor sync
 async function moveMousePage(page, fromX, fromY, toX, toY) {
   const steps = 8 + Math.floor(Math.random() * 8);
   const midX  = (fromX + toX) / 2 + (Math.random() - 0.5) * 60;
@@ -179,6 +209,7 @@ async function moveMousePage(page, fromX, fromY, toX, toY) {
     const x = (1-t)*(1-t)*fromX + 2*(1-t)*t*midX + t*t*toX;
     const y = (1-t)*(1-t)*fromY + 2*(1-t)*t*midY + t*t*toY;
     await page.mouse.move(x, y);
+    syncCursor(x, y);
     await delay(8, 22);
   }
   _pageX = toX; _pageY = toY;
@@ -249,4 +280,6 @@ module.exports = {
   type, scrollTo,
   // Playwright/Patchright page variants
   moveMousePage, clickPage, clickLocatorPage, typePage, scrollWheelPage,
+  // OS cursor sync
+  setWindowBounds,
 };
