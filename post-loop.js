@@ -7,9 +7,33 @@ const log          = require('./src/logger');
 const fs   = require('fs');
 const path = require('path');
 
-const LOG_FILE = path.join(__dirname, 'posted-log.json');
-const POSTS_ROOT = '/Users/farooqc/Projects/linkedin-posts';
-const STEP_TIMEOUT = 20000; // 20s per element wait — skip person if exceeded
+const LOG_FILE      = path.join(__dirname, 'posted-log.json');
+const POSTS_ROOT    = '/Users/farooqc/Projects/linkedin-posts';
+const STEP_TIMEOUT  = 20000; // 20s per element wait — skip person if exceeded
+
+const MAX_CONSECUTIVE_FAILS = 3;  // stop loop if 3 in a row fail
+const MAX_TOTAL_SKIPS       = 6;  // stop loop if total skips hit this
+
+// Persist attempted set to disk so restarts don't retry failed people
+const today = new Date().toISOString().slice(0, 10);
+const ATTEMPTED_FILE = path.join(__dirname, `.loop-attempted-${today}.json`);
+
+function loadAttempted() {
+  try {
+    if (fs.existsSync(ATTEMPTED_FILE)) return new Set(JSON.parse(fs.readFileSync(ATTEMPTED_FILE)));
+  } catch (_) {}
+  return new Set();
+}
+function saveAttempted(set) {
+  try { fs.writeFileSync(ATTEMPTED_FILE, JSON.stringify([...set])); } catch (_) {}
+}
+
+// Clean up attempted files older than today on startup
+try {
+  fs.readdirSync(__dirname)
+    .filter(f => f.startsWith('.loop-attempted-') && !f.includes(today))
+    .forEach(f => fs.unlinkSync(path.join(__dirname, f)));
+} catch (_) {}
 
 // ── URL helpers ───────────────────────────────────────────────────
 // Extract the LinkedIn slug (the /in/SLUG part) — strips UTM params,
@@ -619,27 +643,53 @@ async function run() {
 
   await initCursorRef(); // baseline cursor position for guard
 
-  let count = 0;
-  let skipped = 0;
-  const attempted = new Set(); // prevent retrying the same person after a failure
+  let count            = 0;
+  let skipped          = 0;
+  let consecutiveFails = 0;
+  const attempted = loadAttempted(); // survives restarts
 
   while (true) {
     const person = getNextPerson(attempted);
     if (!person) { log.success('\nAll posts done for today.'); break; }
 
     attempted.add(person.url);
+    saveAttempted(attempted); // persist immediately — crash-safe
     count++;
     log.info(`\n${'─'.repeat(50)}`);
     log.info(`Post ${count}: ${person.name}`);
 
     try {
       await postPerson(page, person);
+      consecutiveFails = 0; // reset on success
     } catch (e) {
-      log.warn(`\n⚠️  SKIP: ${person.name} — ${e.message.slice(0, 120)}`);
       skipped++;
-      // Extract step label from TIMEOUT messages for targeted diagnostics
+      consecutiveFails++;
+      log.warn(`\n⚠️  SKIP: ${person.name} — ${e.message.slice(0, 120)}`);
+
+      // ── Guard rail: stop if too many failures ──────────────────
+      if (consecutiveFails >= MAX_CONSECUTIVE_FAILS) {
+        log.error(`\n🛑 STOPPED: ${consecutiveFails} consecutive failures — something is systemically wrong.`);
+        log.error('Fix the issue manually in Silk then restart post-loop.js');
+        break;
+      }
+      if (skipped >= MAX_TOTAL_SKIPS) {
+        log.error(`\n🛑 STOPPED: ${skipped} total skips — too many errors, not continuing.`);
+        break;
+      }
+
+      // ── Diagnose + hard cleanup before next person ─────────────
       const stepLabel = e.message.match(/TIMEOUT: ([^\s(]+)/)?.[1] || 'unknown-step';
       await diagnose(page, stepLabel);
+
+      // Force-close any open composer with double Escape + Discard
+      try {
+        await page.keyboard.press('Escape'); await human.delay(800, 1200);
+        const discard = page.locator('button').filter({ hasText: /^Discard$/ }).first();
+        if (await discard.isVisible({ timeout: 2000 }).catch(() => false))
+          await human.clickLocatorPage(page, discard);
+        await page.keyboard.press('Escape'); await human.delay(500, 800);
+      } catch (_) {}
+
       try { await resetToAdminPage(page); } catch (_) {}
       await human.delay(15000, 25000);
       continue;
@@ -648,12 +698,11 @@ async function run() {
     // Mid-session break every 6 successful posts
     const successCount = count - skipped;
     if (successCount > 0 && successCount % 6 === 0) {
-      const breakMin = 8 + Math.random() * 7; // 8–15 min
+      const breakMin = 8 + Math.random() * 7;
       log.info(`\n☕ Mid-session break: ${breakMin.toFixed(1)}min...`);
       await new Promise(r => setTimeout(r, breakMin * 60 * 1000));
     }
 
-    // Human pause between posts — 30–60 seconds (each post already takes 60–90s of work)
     const pauseSec = 30 + Math.random() * 30;
     log.info(`Pausing ${pauseSec.toFixed(1)}s before next post...`);
     await new Promise(r => setTimeout(r, pauseSec * 1000));
