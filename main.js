@@ -451,18 +451,8 @@ async function handleCommand(cmd) {
     }
   });
 
-  // Only bring to front for actions that genuinely need OS focus (sendInputEvent path).
-  // Read-only / utility commands must never steal focus — post-loop polls cursor_status
-  // every 400ms and get_csrf on every person, which was causing Silk to jump to front constantly.
-  const BACKGROUND_ACTIONS = ['status', 'get_bounds', 'cursor_status', 'get_csrf',
-                               'get_profile_name', 'read_page', 'queue_file'];
-  if (!BACKGROUND_ACTIONS.includes(action)) {
-    win.show();
-    win.focus();
-    win.setAlwaysOnTop(true);
-    cwc.focus();
-    win.setAlwaysOnTop(false);
-  }
+  // Never steal focus — Patchright CDP sends events directly to the browser's internal state
+  // and does not require OS focus or window visibility. User should never see Silk jump to front.
 
   // get_profile_name — opens hidden window, loads profile, extracts name, closes
   if (action === "get_profile_name") {
