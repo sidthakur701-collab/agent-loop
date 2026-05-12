@@ -36,16 +36,89 @@ function isPosted(url) {
   if (!slug) return false;
   return loadLog().posted.some(p => extractSlug(p.url) === slug);
 }
-function markPosted(url, name, folder) {
+function markPosted(url, name, folder, verified = true) {
   const postedData = loadLog();
   postedData.posted.push({
-    url:      normalizeUrl(url),   // store clean URL, no noise
+    url:      normalizeUrl(url),
     name,
     postedAt: new Date().toISOString().slice(0, 10),
     folder,
+    verified,
   });
   fs.writeFileSync(LOG_FILE, JSON.stringify(postedData, null, 2));
-  log.info(`[log] Saved: ${name}`);
+  log.info(`[log] Saved${verified ? '' : ' (UNVERIFIED — check LinkedIn)'}: ${name}`);
+}
+
+// ── HTTP helper — talks to Electron command server ────────────────
+async function sendCommand(cmd) {
+  try {
+    const res = await fetch('http://127.0.0.1:3847/command', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify(cmd),
+    });
+    return await res.json();
+  } catch (_) { return { ok: false }; }
+}
+
+// ── Cursor guard — detects user mouse movement, pauses with banner ─
+let _cursorRefX = null, _cursorRefY = null;
+
+async function initCursorRef() {
+  const r = await sendCommand({ platform: 'linkedin', action: 'cursor_status' });
+  if (r.ok) { _cursorRefX = r.result?.cursor?.x ?? null; _cursorRefY = r.result?.cursor?.y ?? null; }
+}
+
+async function showPauseBanner(page, msg) {
+  await page.evaluate((m) => {
+    if (document.getElementById('silk-pause-banner')) return;
+    const b = document.createElement('div');
+    b.id = 'silk-pause-banner';
+    b.style.cssText = [
+      'position:fixed', 'top:0', 'left:0', 'right:0', 'z-index:2147483647',
+      'background:#e8470a', 'color:#fff', 'padding:14px 20px',
+      'text-align:center', 'font:500 15px/1.4 -apple-system,sans-serif',
+      'letter-spacing:0.3px', 'box-shadow:0 3px 24px rgba(0,0,0,0.35)',
+    ].join(';');
+    b.textContent = m;
+    document.body.appendChild(b);
+  }, msg).catch(() => {});
+}
+
+async function hidePauseBanner(page) {
+  await page.evaluate(() => document.getElementById('silk-pause-banner')?.remove()).catch(() => {});
+}
+
+async function checkCursorGuard(page) {
+  try {
+    const r = await sendCommand({ platform: 'linkedin', action: 'cursor_status' });
+    if (!r.ok || !r.result?.cursor) return;
+    const { x, y } = r.result.cursor;
+
+    if (_cursorRefX === null) { _cursorRefX = x; _cursorRefY = y; return; }
+
+    const moved = Math.hypot(x - _cursorRefX, y - _cursorRefY);
+    if (moved < 60) { _cursorRefX = x; _cursorRefY = y; return; } // normal drift
+
+    log.warn(`[cursor] User moved mouse ${Math.round(moved)}px — pausing`);
+    await showPauseBanner(page, '⏸  Automation paused — keep your mouse still to resume');
+
+    // Wait until cursor stays still for 2 seconds
+    let prevX = x, prevY = y, stillMs = 0;
+    while (stillMs < 2000) {
+      await human.delay(300, 300);
+      const r2 = await sendCommand({ platform: 'linkedin', action: 'cursor_status' });
+      if (!r2.ok) break;
+      const c = r2.result.cursor;
+      const d = Math.hypot(c.x - prevX, c.y - prevY);
+      stillMs = d < 8 ? stillMs + 300 : 0;
+      prevX = c.x; prevY = c.y;
+    }
+
+    await hidePauseBanner(page);
+    _cursorRefX = prevX; _cursorRefY = prevY;
+    log.info('[cursor] Mouse still — resuming');
+  } catch (_) {} // never block automation if guard errors
 }
 
 // ── Safe step: wraps any async op, throws a labelled error on timeout ─
@@ -475,6 +548,7 @@ async function postPerson(page, person) {
   // 7. Type caption
   const editor = page.locator('[contenteditable="true"]').first();
   await safeStep('editor-visible', () => editor.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
+  await checkCursorGuard(page); // pause if mouse is in motion before typing
   await human.clickLocatorPage(page, editor);
   if (!person.caption) throw new Error('Caption is empty — check txt file');
   await human.typePage(page, person.caption);
@@ -485,10 +559,26 @@ async function postPerson(page, person) {
   const postBtn = page.getByRole('button', { name: 'Post', exact: true });
   await safeStep('post-btn-visible', () => postBtn.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
   await human.delay(1200, 2000);
+  await checkCursorGuard(page); // pause if user is touching mouse right before we post
   await human.clickLocatorPage(page, postBtn);
   selectorStore.recordHit('linkedin', 'post-btn-visible');
-  log.success('✅ POSTED');
-  markPosted(person.url, person.name, person.folder);
+  log.info('✅ Post button clicked — verifying publish...');
+
+  // Verify post actually published — wait for composer to close or success toast
+  let verified = false;
+  try {
+    await Promise.race([
+      page.locator('[role="dialog"]').waitFor({ state: 'hidden', timeout: 12000 }),
+      page.waitForFunction(() => window.location.search.includes('share'), { timeout: 12000 }),
+      page.locator('[data-test-artdeco-toast-item]').first().waitFor({ state: 'visible', timeout: 12000 }),
+    ]);
+    verified = true;
+    log.success(`✅ POSTED & VERIFIED — ${person.name}`);
+  } catch (_) {
+    log.warn(`⚠️  Post unverified — check LinkedIn manually: ${person.name}`);
+  }
+
+  markPosted(person.url, person.name, person.folder, verified);
   await human.delay(2000, 3000);
 
   // 9. Read feed naturally after posting — variable scroll depth, occasional backtrack
@@ -517,6 +607,8 @@ async function run() {
   const browser = await chromium.connectOverCDP('http://localhost:9229');
   const page = browser.contexts().flatMap(c => c.pages()).find(p => p.url().includes('linkedin.com'));
   if (!page) return log.warn('LinkedIn not open. Open Silk → click LinkedIn first.');
+
+  await initCursorRef(); // baseline cursor position for guard
 
   let count = 0;
   let skipped = 0;

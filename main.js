@@ -499,6 +499,14 @@ async function handleCommand(cmd) {
     return { x: b.x, y: b.y, width: b.width, height: b.height };
   }
 
+  // cursor_status — returns OS cursor position + window bounds for cursor guard
+  if (action === "cursor_status") {
+    const { screen: electronScreen } = require('electron');
+    const cursor = electronScreen.getCursorScreenPoint();
+    const bounds = win.getBounds();
+    return { cursor, bounds };
+  }
+
   // read_page — works on ANY platform, returns visible interactive elements
   // Used by Claude to understand new/custom platforms before writing automation
   if (action === "read_page") {
