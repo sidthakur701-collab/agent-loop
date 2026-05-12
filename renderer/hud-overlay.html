@@ -19,159 +19,157 @@
     .capsule {
       display: flex;
       align-items: center;
-      gap: 0;
-      height: 52px;
-      background: rgba(10, 15, 7, 0.92);
-      border: 1px solid rgba(255,255,255,0.09);
+      height: 54px;
+      background: rgba(6, 14, 4, 0.93);
+      border: 1px solid rgba(74, 222, 128, 0.18);
       border-radius: 100px;
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      box-shadow: 0 8px 32px rgba(0,0,0,0.55), 0 1px 0 rgba(255,255,255,0.04) inset;
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow:
+        0 0 0 1px rgba(74,222,128,0.06) inset,
+        0 8px 40px rgba(0,0,0,0.6),
+        0 0 32px rgba(34,197,94,0.06);
       -webkit-app-region: drag;
-      padding: 0 6px 0 14px;
+      padding: 0 8px 0 16px;
+      position: relative;
       overflow: hidden;
+    }
+
+    /* subtle green shimmer on top edge */
+    .capsule::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 20%; right: 20%; height: 1px;
+      background: linear-gradient(90deg, transparent, rgba(74,222,128,0.35), transparent);
+      border-radius: 100px;
     }
 
     /* ── Status dot ── */
     .dot-wrap {
       flex-shrink: 0;
-      width: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      -webkit-app-region: no-drag;
+      width: 22px;
+      display: flex; align-items: center; justify-content: center;
     }
     .dot {
-      width: 8px; height: 8px;
+      width: 9px; height: 9px;
       border-radius: 50%;
-      background: #3d3d3d;
-      transition: background 0.4s;
+      background: rgba(255,255,255,0.12);
+      transition: background 0.5s;
       flex-shrink: 0;
     }
-    .dot.live   { background: #ff3b30; animation: pulse 1.6s ease-in-out infinite; }
-    .dot.paused { background: #ff9f0a; }
-    .dot.idle   { background: #3d3d3d; }
+    .dot.live {
+      background: #4ade80;
+      box-shadow: 0 0 0 0 rgba(74,222,128,0.7);
+      animation: greenPulse 1.8s ease-in-out infinite;
+    }
+    .dot.paused { background: #fb923c; box-shadow: 0 0 6px rgba(251,146,60,0.5); }
+    .dot.idle   { background: rgba(255,255,255,0.12); }
 
-    @keyframes pulse {
-      0%,100% { box-shadow: 0 0 0 0 rgba(255,59,48,0.6); }
-      50%      { box-shadow: 0 0 0 5px rgba(255,59,48,0); }
+    @keyframes greenPulse {
+      0%   { box-shadow: 0 0 0 0   rgba(74,222,128,0.8); }
+      50%  { box-shadow: 0 0 0 6px rgba(74,222,128,0);   }
+      100% { box-shadow: 0 0 0 0   rgba(74,222,128,0);   }
     }
 
     /* ── Divider ── */
     .div {
-      width: 1px; height: 22px;
-      background: rgba(255,255,255,0.07);
-      margin: 0 10px;
+      width: 1px; height: 20px;
+      background: rgba(74,222,128,0.1);
+      margin: 0 11px;
       flex-shrink: 0;
     }
 
     /* ── Person + step ── */
     .info {
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      min-width: 0;
-      width: 148px;
-      flex-shrink: 0;
+      display: flex; flex-direction: column; justify-content: center;
+      min-width: 0; width: 150px; flex-shrink: 0;
     }
     .person {
       font-size: 11.5px; font-weight: 500;
-      color: rgba(255,255,255,0.88);
+      color: rgba(220,255,220,0.9);
       letter-spacing: 0.1px;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .step {
       font-size: 9.5px; font-weight: 300;
-      color: rgba(255,255,255,0.32);
+      color: rgba(74,222,128,0.4);
       letter-spacing: 0.3px;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-      margin-top: 1px;
+      margin-top: 2px;
     }
 
     /* ── Timer ── */
     .timer-wrap {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      width: 68px;
-      flex-shrink: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      width: 66px; flex-shrink: 0;
     }
     .timer {
       font-size: 16px; font-weight: 300;
       color: #4ade80;
       font-variant-numeric: tabular-nums;
-      letter-spacing: 1px;
+      letter-spacing: 1.5px;
       font-family: 'SF Mono', 'Fira Code', monospace;
-      transition: color 0.3s;
+      text-shadow: 0 0 12px rgba(74,222,128,0.5);
+      transition: color 0.3s, text-shadow 0.3s;
     }
-    .timer.paused { color: #ff9f0a; }
-    .timer.idle   { color: rgba(255,255,255,0.2); }
+    .timer.paused { color: #fb923c; text-shadow: 0 0 10px rgba(251,146,60,0.4); }
+    .timer.idle   { color: rgba(255,255,255,0.18); text-shadow: none; }
     .timer-label {
       font-size: 8px; font-weight: 300;
-      color: rgba(255,255,255,0.18);
+      color: rgba(74,222,128,0.25);
       letter-spacing: 0.8px;
       text-transform: uppercase;
       margin-top: 1px;
     }
 
+    /* ── Badge ── */
+    .badge {
+      font-size: 9px; font-weight: 400;
+      color: rgba(74,222,128,0.35);
+      letter-spacing: 0.5px;
+      margin-right: 4px;
+      flex-shrink: 0;
+      -webkit-app-region: no-drag;
+    }
+
     /* ── Controls ── */
     .controls {
-      display: flex;
-      align-items: center;
-      gap: 2px;
+      display: flex; align-items: center; gap: 2px;
       -webkit-app-region: no-drag;
-      margin-left: 2px;
     }
     .btn {
-      width: 30px; height: 30px;
-      border-radius: 50%;
-      border: none; outline: none;
-      background: transparent;
-      color: rgba(255,255,255,0.35);
+      width: 30px; height: 30px; border-radius: 50%;
+      border: none; outline: none; background: transparent;
+      color: rgba(74,222,128,0.3);
       cursor: pointer;
       display: flex; align-items: center; justify-content: center;
       transition: background 0.18s, color 0.18s, transform 0.1s;
-      font-size: 11px;
     }
-    .btn:hover { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.8); }
-    .btn:active { transform: scale(0.88); }
-    .btn.primary { color: #4ade80; }
-    .btn.primary:hover { background: rgba(74,222,128,0.1); color: #4ade80; }
-    .btn.danger  { color: rgba(255,59,48,0.5); }
-    .btn.danger:hover  { background: rgba(255,59,48,0.08); color: #ff3b30; }
-    .btn:disabled { opacity: 0.2; cursor: default; pointer-events: none; }
+    .btn:hover   { background: rgba(74,222,128,0.1); color: rgba(74,222,128,0.9); }
+    .btn:active  { transform: scale(0.86); }
+    .btn.danger  { color: rgba(248,113,113,0.35); }
+    .btn.danger:hover { background: rgba(248,113,113,0.08); color: #f87171; }
+    .btn:disabled { opacity: 0.15; cursor: default; pointer-events: none; }
 
-    /* ── Progress bar (thin strip under capsule content) ── */
+    /* ── Progress bar ── */
     .progress-wrap {
       position: absolute;
-      bottom: 0; left: 14px; right: 14px;
-      height: 2px;
-      background: rgba(255,255,255,0.04);
-      border-radius: 2px;
-      overflow: hidden;
+      bottom: 0; left: 16px; right: 16px; height: 2px;
+      background: rgba(74,222,128,0.05);
+      border-radius: 2px; overflow: hidden;
     }
     .progress-bar {
       height: 100%;
-      background: linear-gradient(90deg, #4ade80, #22c55e);
-      border-radius: 2px;
-      width: 0%;
-      transition: width 0.8s linear;
-    }
-
-    /* Posted count badge */
-    .badge {
-      font-size: 9px; font-weight: 400;
-      color: rgba(255,255,255,0.22);
-      letter-spacing: 0.5px;
-      margin-right: 6px;
-      flex-shrink: 0;
-      -webkit-app-region: no-drag;
+      background: linear-gradient(90deg, #4ade80, #86efac);
+      border-radius: 2px; width: 0%;
+      transition: width 1s ease;
+      box-shadow: 0 0 6px rgba(74,222,128,0.6);
     }
   </style>
 </head>
 <body>
-  <div class="capsule" id="capsule">
+  <div class="capsule">
     <div class="dot-wrap"><div class="dot idle" id="dot"></div></div>
 
     <div class="div"></div>
@@ -190,17 +188,17 @@
 
     <div class="div"></div>
 
-    <div class="badge" id="badge">0 done</div>
+    <div class="badge" id="badge">— / —</div>
 
     <div class="controls">
-      <button class="btn primary" id="btn-start" title="Start" onclick="ctrl('start')">
-        <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M0 0l10 6-10 6z"/></svg>
+      <button class="btn" id="btn-start" title="Start" onclick="ctrl('start')">
+        <svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><path d="M0 0l9 5.5-9 5.5z"/></svg>
       </button>
       <button class="btn" id="btn-pause" title="Pause" onclick="ctrl('pause')" disabled>
-        <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><rect x="0" y="0" width="3.5" height="12"/><rect x="6.5" y="0" width="3.5" height="12"/></svg>
+        <svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><rect x="0" y="0" width="3" height="11" rx="1"/><rect x="6" y="0" width="3" height="11" rx="1"/></svg>
       </button>
       <button class="btn danger" id="btn-stop" title="Stop" onclick="ctrl('stop')" disabled>
-        <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect width="10" height="10" rx="1.5"/></svg>
+        <svg width="9" height="9" viewBox="0 0 9 9" fill="currentColor"><rect width="9" height="9" rx="1.5"/></svg>
       </button>
     </div>
 
@@ -211,112 +209,99 @@
 
   <script>
     let timerInterval = null;
-    let timerStart    = null;
-    let timerMode     = 'elapsed'; // 'elapsed' | 'countdown'
-    let countdownEnd  = null;
-    let state         = 'idle';    // idle | live | paused | stopped
+    let state = 'idle';
 
-    function pad(n) { return String(Math.floor(n)).padStart(2, '0'); }
-    function fmt(secs) {
-      const m = Math.floor(secs / 60), s = secs % 60;
-      return `${pad(m)}:${pad(s)}`;
-    }
+    function pad(n) { return String(Math.floor(Math.abs(n))).padStart(2, '0'); }
+    function fmt(s)  { return `${pad(s/60)}:${pad(s%60)}`; }
 
-    function startTimer(mode, seconds) {
+    function startElapsed() {
       clearInterval(timerInterval);
-      timerMode = mode;
-      if (mode === 'elapsed') {
-        timerStart = Date.now();
-        timerInterval = setInterval(() => {
-          const elapsed = Math.floor((Date.now() - timerStart) / 1000);
-          document.getElementById('timer').textContent = fmt(elapsed);
-          document.getElementById('timer-label').textContent = 'elapsed';
-        }, 1000);
-      } else {
-        countdownEnd = Date.now() + seconds * 1000;
-        timerInterval = setInterval(() => {
-          const rem = Math.max(0, Math.ceil((countdownEnd - Date.now()) / 1000));
-          document.getElementById('timer').textContent = fmt(rem);
-          document.getElementById('timer-label').textContent = 'next post';
-          if (rem === 0) clearInterval(timerInterval);
-        }, 500);
-      }
+      const t0 = Date.now();
+      document.getElementById('timer-label').textContent = 'elapsed';
+      timerInterval = setInterval(() => {
+        document.getElementById('timer').textContent = fmt(Math.floor((Date.now()-t0)/1000));
+      }, 1000);
     }
 
-    function setIdle()    { setDot('idle');   setTimerColor('idle');   }
-    function setLive()    { setDot('live');   setTimerColor('live');   }
-    function setPaused()  { setDot('paused'); setTimerColor('paused'); }
+    function startCountdown(secs) {
+      clearInterval(timerInterval);
+      const end = Date.now() + secs * 1000;
+      document.getElementById('timer-label').textContent = 'next post';
+      timerInterval = setInterval(() => {
+        const rem = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        document.getElementById('timer').textContent = fmt(rem);
+        if (rem === 0) clearInterval(timerInterval);
+      }, 500);
+    }
 
     function setDot(s) {
       const d = document.getElementById('dot');
       d.className = 'dot ' + s;
     }
-    function setTimerColor(s) {
+    function setTimerClass(s) {
       const t = document.getElementById('timer');
-      t.className = 'timer ' + (s === 'idle' ? 'idle' : s === 'paused' ? 'paused' : '');
+      t.className = 'timer' + (s !== 'live' ? ' ' + s : '');
     }
 
-    // Receive updates from main process
     window.hud.onUpdate((data) => {
       const { type, person, step, posted, total, countdown } = data;
 
+      if (posted !== undefined && total) {
+        document.getElementById('badge').textContent = `${posted} / ${total}`;
+        document.getElementById('progress').style.width = `${Math.round((posted/total)*100)}%`;
+      }
+
       if (type === 'start') {
-        state = 'live';
-        setLive();
+        state = 'live'; setDot('live'); setTimerClass('live');
         document.getElementById('btn-start').disabled = true;
         document.getElementById('btn-pause').disabled = false;
         document.getElementById('btn-stop').disabled  = false;
         document.getElementById('person').textContent = person || 'Starting...';
         document.getElementById('step').textContent   = step   || '—';
-        startTimer('elapsed');
+        startElapsed();
       }
 
       if (type === 'step') {
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || '—';
-        startTimer('elapsed');
+        if (state === 'live') { setTimerClass('live'); startElapsed(); }
       }
 
       if (type === 'pause_between') {
+        setDot('live');
         document.getElementById('person').textContent = '—';
-        document.getElementById('step').textContent   = 'Pausing between posts';
-        startTimer('countdown', countdown || 30);
+        document.getElementById('step').textContent   = 'Pause between posts';
+        setTimerClass('live');
+        startCountdown(countdown || 30);
       }
 
       if (type === 'paused') {
-        state = 'paused';
-        setPaused();
-        document.getElementById('step').textContent = 'Paused';
+        state = 'paused'; setDot('paused'); setTimerClass('paused');
         clearInterval(timerInterval);
+        document.getElementById('step').textContent = 'Paused by you';
+        // swap pause icon to play
+        document.getElementById('btn-pause').innerHTML = `<svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><path d="M0 0l9 5.5-9 5.5z"/></svg>`;
         document.getElementById('btn-pause').title = 'Resume';
-        document.getElementById('btn-pause').innerHTML = `<svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M0 0l10 6-10 6z"/></svg>`;
       }
 
       if (type === 'resumed') {
-        state = 'live';
-        setLive();
+        state = 'live'; setDot('live'); setTimerClass('live');
+        document.getElementById('btn-pause').innerHTML = `<svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><rect x="0" y="0" width="3" height="11" rx="1"/><rect x="6" y="0" width="3" height="11" rx="1"/></svg>`;
         document.getElementById('btn-pause').title = 'Pause';
-        document.getElementById('btn-pause').innerHTML = `<svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><rect x="0" y="0" width="3.5" height="12"/><rect x="6.5" y="0" width="3.5" height="12"/></svg>`;
-        startTimer('elapsed');
+        startElapsed();
       }
 
       if (type === 'done' || type === 'stopped') {
-        state = 'idle';
-        setIdle();
+        state = 'idle'; setDot('idle'); setTimerClass('idle');
         clearInterval(timerInterval);
-        document.getElementById('timer').textContent     = '--:--';
+        document.getElementById('timer').textContent = '--:--';
         document.getElementById('timer-label').textContent = 'elapsed';
-        document.getElementById('person').textContent    = type === 'done' ? 'All done!' : 'Stopped';
-        document.getElementById('step').textContent      = `${posted || 0} posted today`;
-        document.getElementById('btn-start').disabled   = false;
-        document.getElementById('btn-pause').disabled   = true;
-        document.getElementById('btn-stop').disabled    = true;
-        document.getElementById('progress').style.width = type === 'done' ? '100%' : '0%';
-      }
-
-      if (posted !== undefined && total) {
-        document.getElementById('badge').textContent = `${posted}/${total}`;
-        document.getElementById('progress').style.width = `${Math.round((posted/total)*100)}%`;
+        document.getElementById('person').textContent = type === 'done' ? '✓ All done!' : 'Stopped';
+        document.getElementById('step').textContent   = `${posted || 0} posted today`;
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-pause').disabled = true;
+        document.getElementById('btn-stop').disabled  = true;
+        if (type === 'done') document.getElementById('progress').style.width = '100%';
       }
     });
 

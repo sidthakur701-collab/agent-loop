@@ -841,6 +841,7 @@ app.whenReady().then(() => {
   ipcMain.once('splash-continue', () => {
     openHub();           // open hub FIRST — ensures a window exists
     splash.destroy();    // THEN close splash — no zero-window gap
+    setTimeout(() => openHUD(), 800); // HUD appears shortly after hub
 
     // Restore last session in the background — windows open but don't steal focus
     setTimeout(() => {
