@@ -713,11 +713,14 @@ function openHUD() {
   const { width } = electronScreen.getPrimaryDisplay().workAreaSize;
   const HUD_W = 430, HUD_H = 58;
 
+  const { height: screenH } = electronScreen.getPrimaryDisplay().workAreaSize;
+
   hudWindow = new BrowserWindow({
     width: HUD_W, height: HUD_H,
-    x: Math.round((width - HUD_W) / 2), y: 16,
+    x: Math.round((width - HUD_W) / 2),
+    y: screenH - HUD_H - 24, // bottom centre, above dock
     frame: false, transparent: true,
-    alwaysOnTop: false, resizable: false,
+    alwaysOnTop: true, resizable: false,
     skipTaskbar: true, hasShadow: false,
     show: false,
     webPreferences: {
@@ -725,6 +728,8 @@ function openHUD() {
       contextIsolation: true,
     },
   });
+  hudWindow.setAlwaysOnTop(true, 'normal');
+  hudWindow.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: false });
   hudWindow.once('ready-to-show', () => hudWindow.show());
   hudWindow.loadFile(path.join(__dirname, 'renderer', 'hud-overlay.html'));
   hudWindow.on('closed', () => { hudWindow = null; });
@@ -852,7 +857,7 @@ app.whenReady().then(() => {
   ipcMain.once('splash-continue', () => {
     openHub();           // open hub FIRST — ensures a window exists
     splash.destroy();    // THEN close splash — no zero-window gap
-    setTimeout(() => openHUD(), 800); // HUD appears shortly after hub
+    setTimeout(() => openHUD(), 10000); // HUD appears 10s after Silk loads
 
     // Restore last session in the background — windows open but don't steal focus
     setTimeout(() => {
