@@ -289,7 +289,7 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
     }
     await human.clickLocatorPage(page, searchInput);
     await human.typePage(page, realName);
-    await human.idleDriftPage(page, 15000 + Math.random() * 2000); // drift mouse while LinkedIn loads results
+    await human.idleDriftPage(page, 20000 + Math.random() * 3000); // drift mouse while LinkedIn loads results
 
     // Get result texts for headline matching
     const resultSel = '[role="option"], li[class*="result"], li[class*="selectable"]';
@@ -419,20 +419,27 @@ async function postPerson(page, person) {
     const jsession = csrfRes.ok ? (csrfRes.result?.csrfToken || '') : '';
 
     log.info(`[voyager] csrf=${jsession ? 'present' : 'MISSING'}`);
+    await human.delay(1200, 2000); // let page settle before hitting Voyager API
 
     const profileData = await safeStep('fetch-profile', () => page.evaluate(async ({ url, csrfToken }) => {
-      // Try Voyager API first — returns structured data including headline
+      // Try Voyager API — with one retry on 429/503 (rate limit / temporary error)
       const slug = url.split('/in/')[1]?.replace(/\//g, '').split('?')[0] || '';
+      const voyagerFetch = () => fetch(`/voyager/api/identity/dash/profiles?q=memberIdentity&memberIdentity=${slug}`, {
+        credentials: 'include',
+        headers: {
+          'Accept':                    'application/vnd.linkedin.normalized+json+2.1',
+          'csrf-token':                csrfToken,
+          'x-restli-protocol-version': '2.0.0',
+          'x-li-lang':                 'en_US',
+        }
+      });
       try {
-        const apiRes = await fetch(`/voyager/api/identity/dash/profiles?q=memberIdentity&memberIdentity=${slug}`, {
-          credentials: 'include',
-          headers: {
-            'Accept':                    'application/vnd.linkedin.normalized+json+2.1',
-            'csrf-token':                csrfToken,
-            'x-restli-protocol-version': '2.0.0',
-            'x-li-lang':                 'en_US',
-          }
-        });
+        let apiRes = await voyagerFetch();
+        // Retry once on rate-limit or temporary server error
+        if (apiRes.status === 429 || apiRes.status === 503) {
+          await new Promise(r => setTimeout(r, 3000));
+          apiRes = await voyagerFetch();
+        }
         if (!apiRes.ok) return { voyagerStatus: apiRes.status };
         const data = await apiRes.json();
         const p = (data?.included || []).find(x => x.headline !== undefined);
@@ -451,7 +458,7 @@ async function postPerson(page, person) {
           title: titleRaw && titleRaw !== 'LinkedIn' ? titleRaw            : null,
         };
       } catch (_) { return null; }
-    }, { url: normalizedUrl, csrfToken: jsession }), 10000);
+    }, { url: normalizedUrl, csrfToken: jsession }), 20000);
 
     // Voyager API returns { name, headline } directly
     // Voyager failure returns { voyagerStatus, voyagerError, voyagerEmpty }
