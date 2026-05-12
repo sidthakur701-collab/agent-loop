@@ -291,19 +291,16 @@
         startElapsed();
       }
 
-      if (type === 'error') {
-        setDot('idle'); setTimerClass('idle');
-        clearInterval(timerInterval);
-        document.getElementById('timer').textContent = '--:--';
-        document.getElementById('person').textContent = '⚠ Cannot start';
-        document.getElementById('step').textContent   = data.message || 'Unknown error';
-        document.getElementById('btn-start').disabled = false;
-        document.getElementById('btn-pause').disabled = true;
-        document.getElementById('btn-stop').disabled  = true;
-        // flash person text orange briefly
+      if (type === 'cli_hint') {
+        document.getElementById('person').textContent = 'Start via CLI only';
+        document.getElementById('step').textContent   = 'node post-loop.js';
         const p = document.getElementById('person');
         p.style.color = '#fb923c';
-        setTimeout(() => { p.style.color = ''; }, 3000);
+        setTimeout(() => {
+          p.style.color = '';
+          document.getElementById('person').textContent = 'Silk ready';
+          document.getElementById('step').textContent   = 'Waiting to start';
+        }, 4000);
         return;
       }
 
