@@ -188,44 +188,63 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
 
     // Get result texts for headline matching
     const resultSel = '[role="option"], li[class*="result"], li[class*="selectable"]';
-    const texts = await page.locator(resultSel).evaluateAll(els => els.map(el => el.textContent || '')).catch(() => []);
-    log.info(`[tag] ${texts.length} result(s)`);
+    const results = await page.locator(resultSel).evaluateAll(els => els.map(el => ({
+      text: el.textContent || '',
+      html: el.innerHTML  || '',
+    }))).catch(() => []);
+    const texts = results.map(r => r.text);
+    const htmls  = results.map(r => r.html);
+    log.info(`[tag] ${texts.length} result(s) for "${realName}"`);
 
     if (texts.length === 0) {
       log.info('[tag] No results');
-      return false; // still in tag panel
-    }
-
-    // ── Match ONLY by headline (Voyager API headline vs result text) ──
-    // No fallbacks — skip tag if headline doesn't match or headline is missing.
-    let bestIdx = -1;
-    let bestReason = '';
-
-    if (!headline) {
-      log.info('[tag] No headline from Voyager API — skipping tag');
-      await searchInput.fill('').catch(() => {});
-      await human.delay(500, 800);
       return false;
     }
 
     const nameLower = realName.toLowerCase();
-    const headWords = headline.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+    const slug      = extractSlug(profileUrl);
+    let bestIdx  = -1;
+    let bestReason = '';
 
-    if (headWords.length > 0) {
-      for (let i = 0; i < texts.length; i++) {
-        const t = texts[i].toLowerCase();
-        if (!t.includes(nameLower)) continue;
-        const matches = headWords.filter(w => t.includes(w)).length;
-        if (matches >= Math.min(2, headWords.length)) {
-          bestIdx = i;
-          bestReason = `headline(${matches}/${headWords.length})`;
-          break;
+    // Priority 1 — slug in innerHTML (most reliable, immune to name variants)
+    if (slug) {
+      const idx = htmls.findIndex(h => h.includes(`/in/${slug}`));
+      if (idx >= 0) { bestIdx = idx; bestReason = `slug(${slug})`; }
+    }
+
+    // Priority 2 — headline word match (≥2 significant words from Voyager headline)
+    if (bestIdx === -1) {
+      if (!headline) {
+        log.info('[tag] No Voyager headline — skipping headline match');
+      } else {
+        const headWords = headline.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+        for (let i = 0; i < texts.length; i++) {
+          const t = texts[i].toLowerCase();
+          if (!t.includes(nameLower)) continue;
+          const matches = headWords.filter(w => t.includes(w)).length;
+          if (matches >= Math.min(2, headWords.length)) {
+            bestIdx = i; bestReason = `headline(${matches}/${headWords.length})`; break;
+          }
         }
       }
     }
 
+    // Priority 3 — unique 1st-degree connection with name match
     if (bestIdx === -1) {
-      log.info(`[tag] ${texts.length} results — headline not matched, skipping tag`);
+      const firstDeg = texts
+        .map((t, i) => ({ t, i }))
+        .filter(({ t }) => t.toLowerCase().includes(nameLower) && t.includes('1st'));
+      if (firstDeg.length === 1) { bestIdx = firstDeg[0].i; bestReason = 'unique-1st'; }
+    }
+
+    // Priority 4 — single result whose text contains the full name
+    if (bestIdx === -1 && texts.length === 1 && texts[0].toLowerCase().includes(nameLower)) {
+      bestIdx = 0; bestReason = 'single-result';
+    }
+
+    if (bestIdx === -1) {
+      log.info(`[tag] No confident match among ${texts.length} result(s) — skipping tag`);
+      texts.forEach((t, i) => log.info(`  [tag result ${i}] ${t.trim().slice(0, 100)}`));
       await searchInput.fill('').catch(() => {});
       await human.delay(500, 800);
       return false;
@@ -284,10 +303,15 @@ async function postPerson(page, person) {
   let realLinkedInName = null;
   let profileHeadline = null;
   try {
-    const profileData = await safeStep('fetch-profile', () => page.evaluate(async (url) => {
+    // Get JSESSIONID via Patchright — bypasses HttpOnly, needed as Voyager csrf-token
+    const cookies   = await page.context().cookies();
+    const jsession  = (cookies.find(c => c.name === 'JSESSIONID')?.value || '').replace(/"/g, '');
+
+    log.info(`[voyager] csrf=${jsession ? 'present' : 'MISSING'}`);
+
+    const profileData = await safeStep('fetch-profile', () => page.evaluate(async ({ url, csrfToken }) => {
       // Try Voyager API first — returns structured data including headline
-      const slug = url.split('/in/')[1]?.replace(/\//g, '') || '';
-      const csrfToken = (document.cookie.match(/JSESSIONID="?([^";]+)/) || [])[1] || '';
+      const slug = url.split('/in/')[1]?.replace(/\//g, '').split('?')[0] || '';
       try {
         const apiRes = await fetch(`/voyager/api/identity/dash/profiles?q=memberIdentity&memberIdentity=${slug}`, {
           headers: {
@@ -295,27 +319,33 @@ async function postPerson(page, person) {
             'csrf-token': csrfToken,
           }
         });
-        if (apiRes.ok) {
-          const data = await apiRes.json();
-          const p = (data?.included || []).find(x => x.headline !== undefined);
-          if (p) return { name: `${p.firstName || ''} ${p.lastName || ''}`.trim(), headline: p.headline || null };
-        }
-      } catch (_) {}
+        if (!apiRes.ok) return { voyagerStatus: apiRes.status };
+        const data = await apiRes.json();
+        const p = (data?.included || []).find(x => x.headline !== undefined);
+        if (p) return { name: `${p.firstName || ''} ${p.lastName || ''}`.trim(), headline: p.headline || null };
+        return { voyagerStatus: 200, voyagerEmpty: true };
+      } catch (e) { return { voyagerError: e.message }; }
       // Fallback: fetch profile HTML and parse meta tags
-      const res = await fetch(url, { headers: { Accept: 'text/html' } });
-      const html = await res.text();
-      const ogMatch = html.match(/property="og:title" content="([^"]+)"/);
-      const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
-      const titleRaw = (titleMatch ? titleMatch[1] : '').replace(/\s*\|\s*LinkedIn\s*$/i, '').trim();
-      return {
-        og: ogMatch ? ogMatch[1].trim() : null,
-        title: titleRaw && titleRaw !== 'LinkedIn' ? titleRaw : null,
-      };
-    }, normalizedUrl), 10000);
+      try {
+        const res = await fetch(url, { credentials: 'include', headers: { Accept: 'text/html' } });
+        const html = await res.text();
+        const ogMatch    = html.match(/property="og:title" content="([^"]+)"/);
+        const titleMatch = html.match(/<title[^>]*>([^<]+)<\/title>/i);
+        const titleRaw   = (titleMatch ? titleMatch[1] : '').replace(/\s*\|\s*LinkedIn\s*$/i, '').trim();
+        return {
+          og:    ogMatch   ? ogMatch[1].trim()                              : null,
+          title: titleRaw && titleRaw !== 'LinkedIn' ? titleRaw            : null,
+        };
+      } catch (_) { return null; }
+    }, { url: normalizedUrl, csrfToken: jsession }), 10000);
 
     // Voyager API returns { name, headline } directly
+    // Voyager failure returns { voyagerStatus, voyagerError, voyagerEmpty }
     // HTML fallback returns { og, title } with format "Name - Headline | LinkedIn"
-    if (profileData?.headline !== undefined) {
+    if (profileData?.voyagerStatus || profileData?.voyagerError) {
+      log.warn(`[voyager] failed — status=${profileData.voyagerStatus || 'n/a'} error=${profileData.voyagerError || 'none'} empty=${profileData.voyagerEmpty || false}`);
+    }
+    if (profileData?.headline !== undefined && !profileData?.voyagerStatus) {
       realLinkedInName = profileData.name || null;
       profileHeadline = profileData.headline || null;
     } else {

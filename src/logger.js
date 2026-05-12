@@ -12,6 +12,16 @@ try {
   if (!fs.existsSync(LOGS_DIR)) fs.mkdirSync(LOGS_DIR, { recursive: true });
 } catch (_) {}
 
+// Purge log files older than 72 hours (runs once at startup)
+try {
+  const cutoff = Date.now() - 72 * 60 * 60 * 1000;
+  for (const f of fs.readdirSync(LOGS_DIR)) {
+    if (!/^\d{4}-\d{2}-\d{2}\.log$/.test(f)) continue;
+    const full = path.join(LOGS_DIR, f);
+    if (fs.statSync(full).mtimeMs < cutoff) fs.unlinkSync(full);
+  }
+} catch (_) {}
+
 // ── Helpers ───────────────────────────────────────────────────────
 
 function todayDate() {
