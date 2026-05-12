@@ -13,14 +13,23 @@ const TOOLBAR_H = 76;
 
 function setWindowBounds(bounds) { _winBounds = bounds; }
 
+let _lastAutoCursorX = null, _lastAutoCursorY = null;
+
 function syncCursor(pageX, pageY) {
   if (!robot || !_winBounds) return;
   try {
-    robot.moveMouse(
-      Math.round(_winBounds.x + pageX),
-      Math.round(_winBounds.y + TOOLBAR_H + pageY),
-    );
+    const sx = Math.round(_winBounds.x + pageX);
+    const sy = Math.round(_winBounds.y + TOOLBAR_H + pageY);
+    robot.moveMouse(sx, sy);
+    _lastAutoCursorX = sx;
+    _lastAutoCursorY = sy;
   } catch (_) {}
+}
+
+// Returns where automation last moved the OS cursor — used by cursor guard
+// so it doesn't mistake automation movements for human interference
+function getLastAutoCursor() {
+  return _lastAutoCursorX !== null ? { x: _lastAutoCursorX, y: _lastAutoCursorY } : null;
 }
 
 // ── Delays ────────────────────────────────────────────────────────
@@ -281,5 +290,5 @@ module.exports = {
   // Playwright/Patchright page variants
   moveMousePage, clickPage, clickLocatorPage, typePage, scrollWheelPage,
   // OS cursor sync
-  setWindowBounds,
+  setWindowBounds, getLastAutoCursor,
 };

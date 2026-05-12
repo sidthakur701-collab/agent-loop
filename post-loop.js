@@ -127,9 +127,15 @@ async function checkCursorGuard(page) {
       return;
     }
 
-    if (_cursorRefX === null) { _cursorRefX = x; _cursorRefY = y; return; }
+    // Use automation's last known cursor position as reference — prevents
+    // false positives where the guard mistakes automation mouse moves for human interference
+    const lastAuto = human.getLastAutoCursor?.();
+    const refX = lastAuto?.x ?? _cursorRefX;
+    const refY = lastAuto?.y ?? _cursorRefY;
 
-    const moved = Math.hypot(x - _cursorRefX, y - _cursorRefY);
+    if (refX === null) { _cursorRefX = x; _cursorRefY = y; return; }
+
+    const moved = Math.hypot(x - refX, y - refY);
     if (moved < 60) { _cursorRefX = x; _cursorRefY = y; return; } // normal drift
 
     log.warn(`[cursor] User moved mouse ${Math.round(moved)}px — pausing`);
