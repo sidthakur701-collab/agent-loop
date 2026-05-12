@@ -190,6 +190,98 @@
 
     .card.soon { opacity: 0.3; cursor: default; pointer-events: none; }
 
+    /* Custom platform cards */
+    .custom-delete {
+      position: absolute; top: 12px; right: 12px;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.25);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; color: rgba(255,100,100,0.7); cursor: pointer;
+      opacity: 0; transition: opacity 0.2s;
+      line-height: 1;
+    }
+    .custom-card:hover .custom-delete { opacity: 1; }
+    .custom-delete:hover { background: rgba(255,80,80,0.35) !important; color: #fff !important; }
+
+    /* ── Add modal ── */
+    .modal-overlay {
+      position: fixed; inset: 0; z-index: 100;
+      background: rgba(0,0,0,0.7);
+      display: flex; align-items: center; justify-content: center;
+      backdrop-filter: blur(6px);
+      animation: fadeOverlay 0.15s ease both;
+    }
+    @keyframes fadeOverlay {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .modal-card {
+      background: rgba(14,20,8,0.95);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 24px;
+      padding: 36px 40px 32px;
+      width: 420px;
+      box-shadow: 0 40px 80px rgba(0,0,0,0.6);
+      animation: modalUp 0.2s cubic-bezier(0.16,1,0.3,1) both;
+    }
+    @keyframes modalUp {
+      from { opacity:0; transform: translateY(16px) scale(0.97); }
+      to   { opacity:1; transform: translateY(0) scale(1); }
+    }
+
+    .modal-title {
+      font-size: 13px; font-weight: 400; letter-spacing: 3px;
+      color: rgba(255,255,255,0.3); text-transform: uppercase;
+      margin-bottom: 28px;
+    }
+
+    .modal-field { margin-bottom: 16px; }
+    .modal-field label {
+      display: block; font-size: 10px; letter-spacing: 2px;
+      color: rgba(255,255,255,0.25); text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+    .modal-field input {
+      width: 100%; padding: 12px 16px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; outline: none;
+      font-family: 'Poppins', sans-serif;
+      font-size: 13px; font-weight: 300;
+      color: rgba(255,255,255,0.8);
+      transition: border-color 0.2s;
+    }
+    .modal-field input::placeholder { color: rgba(255,255,255,0.2); }
+    .modal-field input:focus { border-color: rgba(90,160,35,0.45); }
+    .modal-field input.error { border-color: rgba(255,80,80,0.5); }
+
+    .modal-actions {
+      display: flex; gap: 12px; margin-top: 28px;
+    }
+    .btn-cancel {
+      flex: 1; padding: 12px;
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px; cursor: pointer;
+      font-family: 'Poppins', sans-serif;
+      font-size: 12px; font-weight: 300;
+      color: rgba(255,255,255,0.35);
+      transition: all 0.2s;
+    }
+    .btn-cancel:hover { border-color: rgba(255,255,255,0.2); color: rgba(255,255,255,0.6); }
+    .btn-connect {
+      flex: 2; padding: 12px;
+      background: rgba(90,160,35,0.15);
+      border: 1px solid rgba(90,160,35,0.35);
+      border-radius: 12px; cursor: pointer;
+      font-family: 'Poppins', sans-serif;
+      font-size: 12px; font-weight: 400;
+      color: rgba(140,210,60,0.9);
+      transition: all 0.2s;
+    }
+    .btn-connect:hover { background: rgba(90,160,35,0.25); border-color: rgba(90,160,35,0.55); }
+
     /* Card entrance animation */
     .card { animation: fadeUp 0.5s cubic-bezier(0.16,1,0.3,1) both; }
     .card:nth-child(1) { animation-delay: 0.1s; }
@@ -273,7 +365,7 @@
       </div>
 
       <!-- Add -->
-      <div class="card add-card">
+      <div class="card add-card" onclick="openAddModal()">
         <div class="add-circle">+</div>
         <span class="platform-name">Add account</span>
       </div>
@@ -283,10 +375,129 @@
 
   <div class="footer">
     <div class="footer-left"><span class="status-dot"></span>1 account connected</div>
-    <div class="footer-right">by Tablon &nbsp;·&nbsp; v0.1</div>
+    <div class="footer-right" style="cursor:pointer" onclick="window.silk && window.silk.viewLogs && window.silk.viewLogs()">
+      View Logs &nbsp;·&nbsp; by Tablon &nbsp;·&nbsp; v0.1
+    </div>
+  </div>
+
+  <!-- Add account modal -->
+  <div class="modal-overlay" id="addModal" style="display:none" onclick="handleOverlayClick(event)">
+    <div class="modal-card">
+      <div class="modal-title">Connect a new app</div>
+      <div class="modal-field">
+        <label>URL</label>
+        <input type="url" id="addUrl" placeholder="https://twitter.com" />
+      </div>
+      <div class="modal-field">
+        <label>Name</label>
+        <input type="text" id="addName" placeholder="Twitter" />
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeAddModal()">Cancel</button>
+        <button class="btn-connect" onclick="connectPlatform()">Connect</button>
+      </div>
+    </div>
   </div>
 
   <script>
+    // ── Custom platforms ──────────────────────────────────────────
+    function makeCustomCard(p) {
+      let domain = '';
+      try { domain = new URL(p.url).hostname; } catch (_) {}
+
+      const card = document.createElement('div');
+      card.className = 'card custom-card';
+      card.style.animationDelay = '0.1s';
+      card.innerHTML = `
+        <div class="custom-delete" data-id="${p.id}">×</div>
+        <div class="platform-icon" style="background:rgba(255,255,255,0.05)">
+          <img src="https://www.google.com/s2/favicons?domain=${domain}&sz=64"
+               width="36" height="36" style="border-radius:8px"
+               onerror="this.style.display='none'" />
+        </div>
+        <span class="platform-name">${p.name}</span>
+      `;
+      card.querySelector('.custom-delete').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        await window.silk.deleteCustomPlatform(p.id);
+        card.remove();
+        updateFooterCount();
+      });
+      card.addEventListener('click', () => window.silk.openCustomPlatform(p.id));
+      return card;
+    }
+
+    function updateFooterCount() {
+      const count = 1 + document.querySelectorAll('.custom-card').length;
+      document.querySelector('.footer-left').innerHTML =
+        `<span class="status-dot"></span>${count} account${count !== 1 ? 's' : ''} connected`;
+    }
+
+    async function loadCustomPlatforms() {
+      if (!window.silk?.getCustomPlatforms) return;
+      const platforms = await window.silk.getCustomPlatforms();
+      const grid   = document.querySelector('.grid');
+      const addCard = document.querySelector('.add-card');
+      grid.querySelectorAll('.custom-card').forEach(c => c.remove());
+      for (const p of platforms) grid.insertBefore(makeCustomCard(p), addCard);
+      updateFooterCount();
+    }
+
+    // ── Modal ─────────────────────────────────────────────────────
+    function openAddModal() {
+      document.getElementById('addModal').style.display = 'flex';
+      setTimeout(() => document.getElementById('addUrl').focus(), 50);
+    }
+
+    function closeAddModal() {
+      document.getElementById('addModal').style.display = 'none';
+      document.getElementById('addUrl').value  = '';
+      document.getElementById('addName').value = '';
+      document.getElementById('addUrl').classList.remove('error');
+    }
+
+    function handleOverlayClick(e) {
+      if (e.target === e.currentTarget) closeAddModal();
+    }
+
+    document.getElementById('addUrl').addEventListener('input', (e) => {
+      e.target.classList.remove('error');
+      const raw = e.target.value.trim();
+      if (!raw) return;
+      try {
+        const url = raw.startsWith('http') ? raw : 'https://' + raw;
+        const host = new URL(url).hostname.replace('www.', '').split('.')[0];
+        if (!document.getElementById('addName').value)
+          document.getElementById('addName').value = host.charAt(0).toUpperCase() + host.slice(1);
+      } catch (_) {}
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (document.getElementById('addModal').style.display === 'none') return;
+      if (e.key === 'Escape') closeAddModal();
+      if (e.key === 'Enter')  connectPlatform();
+    });
+
+    async function connectPlatform() {
+      let url  = document.getElementById('addUrl').value.trim();
+      let name = document.getElementById('addName').value.trim();
+      if (!url) { document.getElementById('addUrl').classList.add('error'); return; }
+      if (!url.startsWith('http')) url = 'https://' + url;
+      try { new URL(url); } catch (_) {
+        document.getElementById('addUrl').classList.add('error'); return;
+      }
+      if (!name) {
+        try {
+          const host = new URL(url).hostname.replace('www.', '').split('.')[0];
+          name = host.charAt(0).toUpperCase() + host.slice(1);
+        } catch (_) { name = 'App'; }
+      }
+      closeAddModal();
+      await window.silk.addPlatform(name, url);
+    }
+
+    document.addEventListener('DOMContentLoaded', loadCustomPlatforms);
+
     // Generate floating particles
     const container = document.getElementById('particles');
     for (let i = 0; i < 20; i++) {

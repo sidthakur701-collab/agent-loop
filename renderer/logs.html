@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Silk — Logs</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #080d05;
+      --surface:   #0e1509;
+      --border:    #1d2a14;
+      --green:     rgba(90, 160, 35, 1);
+      --green-dim: rgba(90, 160, 35, 0.18);
+      --text:      #d4dfc8;
+      --muted:     #5a6b4e;
+      --success:   #6fcf42;
+      --warn:      #f0c040;
+      --error:     #f05050;
+      --info:      #d4dfc8;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Poppins', system-ui, sans-serif;
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    /* ── Layout ──────────────────────────────────────────────── */
+    .shell {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 16px 20px 12px;
+      gap: 12px;
+    }
+
+    /* ── Header ──────────────────────────────────────────────── */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--green);
+      letter-spacing: 0.04em;
+    }
+
+    .clear-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      padding: 4px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .clear-btn:hover {
+      border-color: var(--green);
+      color: var(--green);
+    }
+
+    /* ── Tabs ────────────────────────────────────────────────── */
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tab {
+      padding: 5px 18px;
+      border-radius: 8px 8px 0 0;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      background: var(--surface);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: color 0.15s, background 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      background: var(--green-dim);
+      color: var(--green);
+      border-color: var(--green);
+      border-bottom: 1px solid var(--green-dim);
+    }
+
+    /* ── Log area ────────────────────────────────────────────── */
+    .log-wrap {
+      flex: 1;
+      border: 1px solid var(--border);
+      border-radius: 0 8px 8px 8px;
+      background: var(--surface);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .log-output {
+      height: 100%;
+      overflow-y: auto;
+      padding: 12px 14px;
+      font-family: 'JetBrains Mono', 'Fira Mono', 'Menlo', 'Consolas', monospace;
+      font-size: 11.5px;
+      line-height: 1.65;
+      white-space: pre-wrap;
+      word-break: break-all;
+      color: var(--info);
+    }
+
+    /* Scrollbar */
+    .log-output::-webkit-scrollbar { width: 6px; }
+    .log-output::-webkit-scrollbar-track { background: transparent; }
+    .log-output::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+    .log-output::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* ── Line colour classes ─────────────────────────────────── */
+    .line-success { color: var(--success); }
+    .line-warn    { color: var(--warn); }
+    .line-error   { color: var(--error); }
+    .line-info    { color: var(--info); }
+    .line-raw     { color: var(--muted); font-size: 10.5px; }
+
+    /* ── Empty state ─────────────────────────────────────────── */
+    .empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--muted);
+      font-size: 12px;
+      pointer-events: none;
+    }
+
+    /* ── Status bar ──────────────────────────────────────────── */
+    .statusbar {
+      font-size: 10.5px;
+      color: var(--muted);
+      flex-shrink: 0;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header>
+      <span class="title">Silk Logs</span>
+      <button class="clear-btn" id="clearBtn">Clear view</button>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="today">Today</button>
+      <button class="tab" data-tab="errors">Errors</button>
+    </div>
+
+    <div class="log-wrap">
+      <div class="log-output" id="logOutput"></div>
+      <div class="empty" id="emptyState">No log entries yet.</div>
+    </div>
+
+    <div class="statusbar" id="statusBar">Waiting for logs…</div>
+  </div>
+
+  <script>
+    const output    = document.getElementById('logOutput');
+    const emptyEl   = document.getElementById('emptyState');
+    const statusBar = document.getElementById('statusBar');
+    const clearBtn  = document.getElementById('clearBtn');
+
+    let currentTab   = 'today';
+    let cleared      = false;   // "clear view" hides content without touching files
+    let userScrolled = false;   // don't auto-scroll if user has scrolled up
+    let lastContent  = '';      // avoid re-rendering identical content
+
+    // ── Tab switching ─────────────────────────────────────────
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTab = btn.dataset.tab;
+        cleared = false;
+        lastContent = '';
+        fetchAndRender();
+      });
+    });
+
+    // ── Clear view (not the file) ─────────────────────────────
+    clearBtn.addEventListener('click', () => {
+      cleared = true;
+      output.innerHTML = '';
+      emptyEl.style.display = 'flex';
+    });
+
+    // ── Scroll tracking ───────────────────────────────────────
+    output.addEventListener('scroll', () => {
+      const distFromBottom = output.scrollHeight - output.scrollTop - output.clientHeight;
+      userScrolled = distFromBottom > 40;
+    });
+
+    function scrollToBottom() {
+      if (!userScrolled) {
+        output.scrollTop = output.scrollHeight;
+      }
+    }
+
+    // ── Line colouriser ───────────────────────────────────────
+    function classForLine(line) {
+      if (/\[SUCCESS\]/.test(line) || /✅/.test(line)) return 'line-success';
+      if (/\[WARN\]/.test(line)    || /⚠️/.test(line))  return 'line-warn';
+      if (/\[ERROR\]/.test(line))                        return 'line-error';
+      if (/\[INFO\]/.test(line))                         return 'line-info';
+      return 'line-raw';
+    }
+
+    function renderLines(text) {
+      if (!text || !text.trim()) return '';
+      return text
+        .split('\n')
+        .filter(l => l.length > 0)
+        .map(line => {
+          const cls = classForLine(line);
+          const escaped = line
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;');
+          return `<span class="${cls}">${escaped}\n</span>`;
+        })
+        .join('');
+    }
+
+    // ── Fetch + render ────────────────────────────────────────
+    async function fetchAndRender() {
+      if (cleared) return;
+
+      try {
+        const content = await window.silkLogs.getLogs(currentTab);
+
+        if (content === lastContent) return; // no change
+        lastContent = content;
+
+        const html = renderLines(content);
+        if (!html) {
+          output.innerHTML = '';
+          emptyEl.style.display = 'flex';
+        } else {
+          emptyEl.style.display = 'none';
+          output.innerHTML = html;
+          scrollToBottom();
+        }
+
+        const lineCount = content ? content.split('\n').filter(l => l).length : 0;
+        const now = new Date().toLocaleTimeString();
+        statusBar.textContent = `${lineCount} line${lineCount !== 1 ? 's' : ''} — refreshed ${now}`;
+      } catch (e) {
+        statusBar.textContent = `Error reading logs: ${e.message}`;
+      }
+    }
+
+    // ── Initial load + poll every 3s ──────────────────────────
+    fetchAndRender();
+    setInterval(fetchAndRender, 3000);
+  </script>
+</body>
+</html>

@@ -8,6 +8,18 @@ LinkedIn automation browser for posting daily member spotlight cards. Electron d
 
 ---
 
+## Environment
+
+Copy `.env.example` to `.env` and fill in:
+
+```
+OPENAI_API_KEY=sk-...
+LINKEDIN_EMAIL=ceo@mytablon.com
+LINKEDIN_PASSWORD=...    # also in macOS keychain: service=LINKEDIN_USERS_PASS, account=linkedin - claude - ceo@mytablon.com
+```
+
+---
+
 ## Start / Stop
 
 ```bash
@@ -52,6 +64,20 @@ We warmly welcome @Full Name on joining Tablon community 🎉
 
 ---
 
+## `sc` CLI (ad-hoc commands)
+
+```bash
+node cli.js start               # launch Silk (same as npm start but detached)
+node cli.js status              # check LinkedIn connection
+node cli.js post -i img.jpg -c "Caption text"   # post with explicit caption
+node cli.js post -i img.jpg -c auto -t "topic"  # AI-generated caption via GPT-4o
+node cli.js search "query"      # search LinkedIn people
+```
+
+CLI sends `POST /command` to the HTTP server in `main.js`; it does NOT go through `post-loop.js`.
+
+---
+
 ## Stack
 
 - **Electron** — desktop browser with persistent LinkedIn session (`persist:linkedin` partition)
@@ -62,31 +88,57 @@ We warmly welcome @Full Name on joining Tablon community 🎉
 
 ---
 
+## Architecture: Two Execution Paths
+
+There are two independent ways to automate LinkedIn — they share `src/human.js` but otherwise don't touch each other:
+
+**Path A — `post-loop.js` (daily posts):**
+```
+post-loop.js → Patchright connectOverCDP(:9229) → LinkedIn page directly
+```
+Reads today's folder, handles the full per-person flow inline. All automation logic lives in `post-loop.js` itself. This is the production path used every day.
+
+**Path B — CLI → HTTP server (ad-hoc):**
+```
+cli.js → POST :3847/command → main.js handleCommand() → src/platforms/linkedin/actions.js → Patchright CDP
+```
+Used for one-off commands (`sc post`, `sc search`). `actions.js` provides the Playwright-based action implementations; Patchright connects via `src/playwright-bridge.js`.
+
+Both paths connect to the **same running Electron process** on port 9229. `main.js` must be running for either path to work.
+
+---
+
 ## Key Files
 
 | File | Purpose |
 |---|---|
 | `post-loop.js` | Daily posting loop — reads today's folder, posts all unposted people |
 | `posted-log.json` | Tracks posted LinkedIn URLs (prevents duplicates) |
-| `src/human.js` | Anti-detection: bezier mouse, random delays, idle drift |
-| `main.js` | Electron main — window, CDP server, auto-login |
+| `src/human.js` | Anti-detection: bezier mouse, random delays, idle drift, char-by-char typing |
+| `src/playwright-bridge.js` | Patchright CDP connection — `getBrowser()`, `getLinkedInPage()` |
+| `src/platforms/linkedin/actions.js` | LinkedIn action executor for CLI path |
+| `src/ai.js` | OpenAI (GPT-4o) — `generateCaption()`, `pickBestImage()`, `findTagCandidates()` |
+| `main.js` | Electron main — window management, CDP server, HTTP command server, auto-login |
 | `preload.js` | Removes `navigator.webdriver` at earliest moment |
-| `cli.js` | CLI entry point |
-| `src/platforms/linkedin/actions.js` | LinkedIn action executor |
+| `cli.js` | CLI entry point (`sc` binary) |
+| `renderer/` | Electron HTML pages: `splash.html` (boot screen), `hub.html` (platform selector) |
 
 ---
 
 ## Post Loop Architecture (`post-loop.js`)
 
-Full flow per person:
+Each person is wrapped in `safeStep(label, fn, ms)` — throws a labelled `TIMEOUT` error after `ms` (default 20s), causing the loop to skip that person and continue. Full flow per person:
+
 1. **Profile fetch** — Voyager API (`/voyager/api/identity/dash/profiles?q=memberIdentity&memberIdentity=SLUG`) gets real name + headline. Falls back to txt NAME field.
 2. **Reset to admin page** — `escapeOut()` discards open drafts, navigate via `window.location.replace()` to `https://www.linkedin.com/company/31243157/admin/page-posts/published/`
 3. **Open composer** — Click Create → Start a post
-4. **Upload image** — `setInputFiles` on `#media-editor-file-selector__file-input` + dispatch `change` event. No file dialog opened.
+4. **Upload image** — Two strategies in order:
+   - Strategy 1: `setInputFiles` on `#media-editor-file-selector__file-input` + dispatch `change`/`input` events (no dialog)
+   - Strategy 2 (fallback): intercept `filechooser` event before clicking "Upload from computer"
 5. **Tag person** — See tagging section below
-6. **Click Next** — moves from image editor to caption editor
-7. **Type caption** — char-by-char via `page.keyboard.type()`
-8. **Post** — click Post button
+6. **Click Next** — moves from image editor to caption editor; falls back to `document.querySelector('button').click()` if tag panel overlays the button
+7. **Type caption** — `page.keyboard.type()` with per-char delay
+8. **Post** — click Post button, call `markPosted()` immediately after
 9. **Scroll feed** — 2–10 random scrolls (human behaviour)
 
 ---
@@ -151,3 +203,28 @@ Full flow per person:
 - **Tablon Community** (also called Tablon B2B historically)
 - Company ID: `31243157`
 - LinkedIn posts folder: `/Users/farooqc/Projects/linkedin-posts/YYYY-MM-DD/`
+
+---
+
+## Skills — 4 Automation Capabilities
+
+Each skill is a self-contained LinkedIn automation task. Full implementation details (selectors, code patterns, edge cases) live in the memory files loaded into every session.
+
+| Skill | What it does | Where used | Memory file |
+|---|---|---|---|
+| **Human Behaviour** | Every click, scroll, type, mouse move goes through `src/human.js` — Bezier curves, char-by-char typing, smooth scroll, idle drift. Applied to ALL other skills. Never use raw Playwright calls | `src/human.js` — `clickLocatorPage`, `typePage`, `scrollWheelPage`, `idleDriftPage` | `skill_human_behaviour.md` |
+| **Read Profile & Page Data** | Fetches structured data via Voyager API (LinkedIn's internal API, auth via session cookies): profile name+headline, notifications, messages, feed, company info. Entry point: `chromium.connectOverCDP('http://localhost:9229')` | Called by post-loop.js before every post; building block for all other skills | `skill_read_profile_data.md` |
+| **Search LinkedIn People** | Navigates people search with URL filters (degree, location, company), reads names/headlines/profile URLs from results, supports pagination | Used before connection or outreach campaigns | `skill_search_people.md` |
+| **Tag Person in Image** | After image upload in composer: clicks Tag → clicks face area → types Voyager API real name → waits 15s → matches ONLY by headline (≥2 significant words). Skips if no confident match or Add disabled | `post-loop.js` Step 5 — `tagPersonInImage()` | `skill_tag_person_in_image.md` |
+| **Send Connection Requests** | Searches LinkedIn people by keyword + degree filter, sends connect requests with human Bezier mouse. LinkedIn Connect is an `<a>` tag with `aria-label="Invite X to connect"` — NOT a button | Ad-hoc / future `connect-loop.js` | `skill_send_connections.md` |
+| **Post via Company Page** | Posts image + tag + caption on Tablon Community (ID 31243157) company page. Flow: Voyager fetch real name+headline → reset to admin → Create → upload image → tag person (headline-only match) → type caption → Post → scroll feed | `post-loop.js` (daily, runs automatically) | `skill_company_page_post.md` |
+
+### Rule that applies to ALL skills
+Every click, scroll, type and mouse movement MUST go through `src/human.js`:
+- `human.clickLocatorPage(page, locator)` — Bezier curve mouse move + click
+- `human.typePage(page, text)` — char-by-char with pauses, handles emoji + newlines
+- `human.scrollWheelPage(page, deltaY)` — smooth multi-step scroll
+- `human.idleDriftPage(page, ms)` — random mouse drift during waits
+- `human.delay(min, max)` — gaussian random delay between every action
+
+Never use raw `locator.click()`, `page.keyboard.type()`, or `page.mouse.wheel()` directly.

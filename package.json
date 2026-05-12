@@ -9,16 +9,69 @@
   },
   "scripts": {
     "start": "electron .",
-    "dev": "electron . --dev"
+    "dev": "electron . --dev",
+    "build": "electron-builder --mac --dir",
+    "dist": "electron-builder --mac dmg"
   },
   "dependencies": {
     "chokidar": "^3.6.0",
     "commander": "^12.0.0",
     "dotenv": "^16.0.0",
     "openai": "^4.47.0",
-    "patchright": "^1.59.4"
+    "patchright": "^1.59.4",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "whatsapp-web.js": "^1.34.7"
   },
   "devDependencies": {
-    "electron": "^30.0.0"
+    "electron": "^30.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.tablon.silk",
+    "productName": "Silk",
+    "copyright": "Copyright © 2026 Tablon",
+    "mac": {
+      "icon": "silk-dock-icon.png",
+      "category": "public.app-category.social-networking",
+      "target": [
+        {
+          "target": "dir",
+          "arch": [
+            "universal"
+          ]
+        },
+        {
+          "target": "dmg",
+          "arch": [
+            "universal"
+          ]
+        }
+      ],
+      "extendInfo": {
+        "LSMinimumSystemVersion": "12.0"
+      }
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "hub-preload.js",
+      "splash-preload.js",
+      "toolbar-preload.js",
+      "logs-preload.js",
+      "history-preload.js",
+      "src/**",
+      "renderer/**",
+      "silk-*.png",
+      "session-data/.gitkeep",
+      "package.json",
+      "!**/.git",
+      "!**/node_modules/.cache",
+      "!posted-log.json",
+      "!selector-cache.json",
+      "!logs/**",
+      "!*.log"
+    ],
+    "asar": false
   }
 }

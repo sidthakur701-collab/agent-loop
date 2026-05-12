@@ -1,24 +1,51 @@
 // post-loop.js — full posting loop with human behaviour + safety timeouts
 const { chromium } = require('patchright');
-const human = require('./src/human');
-const fs = require('fs');
+const human        = require('./src/human');
+const pageReader   = require('./src/page-reader');
+const selectorStore= require('./src/selector-store');
+const log          = require('./src/logger');
+const fs   = require('fs');
 const path = require('path');
 
 const LOG_FILE = path.join(__dirname, 'posted-log.json');
 const POSTS_ROOT = '/Users/farooqc/Projects/linkedin-posts';
 const STEP_TIMEOUT = 20000; // 20s per element wait — skip person if exceeded
 
+// ── URL helpers ───────────────────────────────────────────────────
+// Extract the LinkedIn slug (the /in/SLUG part) — strips UTM params,
+// skipRedirect, trailing slashes, and any copy-paste corruption.
+function extractSlug(url) {
+  if (!url) return null;
+  const m = url.match(/linkedin\.com\/in\/([^/?&#\s]+)/i);
+  return m ? m[1].toLowerCase() : null;
+}
+// Store a clean canonical URL so the log stays readable
+function normalizeUrl(url) {
+  const slug = extractSlug(url);
+  return slug ? `https://www.linkedin.com/in/${slug}/` : url;
+}
+
 // ── Log helpers ───────────────────────────────────────────────────
 function loadLog() {
   if (!fs.existsSync(LOG_FILE)) return { posted: [] };
   return JSON.parse(fs.readFileSync(LOG_FILE, 'utf8'));
 }
-function isPosted(url) { return loadLog().posted.some(p => p.url === url); }
+// Match by slug — immune to URL noise, UTM params, skipRedirect, etc.
+function isPosted(url) {
+  const slug = extractSlug(url);
+  if (!slug) return false;
+  return loadLog().posted.some(p => extractSlug(p.url) === slug);
+}
 function markPosted(url, name, folder) {
-  const log = loadLog();
-  log.posted.push({ url, name, postedAt: new Date().toISOString().slice(0,10), folder });
-  fs.writeFileSync(LOG_FILE, JSON.stringify(log, null, 2));
-  console.log(`[log] Saved: ${name}`);
+  const postedData = loadLog();
+  postedData.posted.push({
+    url:      normalizeUrl(url),   // store clean URL, no noise
+    name,
+    postedAt: new Date().toISOString().slice(0, 10),
+    folder,
+  });
+  fs.writeFileSync(LOG_FILE, JSON.stringify(postedData, null, 2));
+  log.info(`[log] Saved: ${name}`);
 }
 
 // ── Safe step: wraps any async op, throws a labelled error on timeout ─
@@ -27,6 +54,34 @@ async function safeStep(label, fn, ms = STEP_TIMEOUT) {
     fn(),
     new Promise((_, rej) => setTimeout(() => rej(new Error(`TIMEOUT: ${label} (${ms}ms)`)), ms)),
   ]);
+}
+
+// ── Diagnose a failed step ────────────────────────────────────────
+// Called when safeStep throws — reads live page state and checks miss counter.
+// Logs all visible elements so selector changes can be spotted immediately.
+async function diagnose(page, stepLabel) {
+  try {
+    const state = await pageReader.getLinkedInState(page);
+    const snap  = await pageReader.readPage(page);
+    const changeDetected = selectorStore.recordMiss('linkedin', stepLabel);
+
+    log.error(`\n[diagnose] ❌ Step failed: ${stepLabel}`);
+    log.error(`[diagnose] Page state: ${state} | URL: ${snap.url.slice(0, 80)}`);
+    log.raw(`[diagnose] Visible elements (${snap.elements.length}):`);
+    snap.elements.forEach(el => {
+      const id    = el.id         ? `#${el.id}`          : '';
+      const label = el.ariaLabel  ? `[aria="${el.ariaLabel}"]` : '';
+      const text  = el.text       ? `"${el.text.slice(0, 50)}"` : '';
+      log.raw(`  <${el.tag}> ${id}${label} ${text}`.trimEnd());
+    });
+
+    if (changeDetected) {
+      log.warn(`\n⚠️  [CHANGE DETECTED] "${stepLabel}" has failed ${selectorStore.get('linkedin', stepLabel)?.consecutiveMisses} times in a row.`);
+      log.warn(`⚠️  LinkedIn may have changed their UI. Check the element list above and update the selector.`);
+    }
+  } catch (e) {
+    log.error(`[diagnose] Could not read page: ${e.message.slice(0, 60)}`);
+  }
 }
 
 // ── Get next unposted person ──────────────────────────────────────
@@ -44,8 +99,8 @@ function getNextPerson(attempted = new Set()) {
     const urlMatch = content.match(/LINKEDIN URL:\s*(https?:\/\/\S+)/i);
     if (!urlMatch) continue;
     const url = urlMatch[1].trim();
-    if (isPosted(url)) { console.log(`[skip] Already posted: ${file}`); continue; }
-    if (attempted.has(url)) { console.log(`[skip] Already attempted this run: ${file}`); continue; }
+    if (isPosted(url)) { log.info(`[skip] Already posted: ${file}`); continue; }
+    if (attempted.has(url)) { log.info(`[skip] Already attempted this run: ${file}`); continue; }
 
     const nameMatch = content.match(/NAME:\s*(.+)/i);
     const captionMatch = content.match(/CAPTION:\s*([\s\S]+?)(?=TAGGING:|$)/i);
@@ -71,9 +126,9 @@ async function escapeOut(page) {
   // If "Discard" button appeared → click it (removes the draft, closes composer)
   const discardBtn = page.getByRole('button', { name: 'Discard' }).first();
   if (await discardBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
-    await discardBtn.click().catch(() => {});
+    await human.clickLocatorPage(page, discardBtn).catch(() => {});
     await human.delay(800, 1200);
-    console.log('[reset] Discarded open draft');
+    log.info('[reset] Discarded open draft');
   } else {
     // No discard dialog → second Escape for any other open modals
     try { await page.keyboard.press('Escape'); await human.delay(400, 700); } catch (_) {}
@@ -92,7 +147,7 @@ async function resetToAdminPage(page) {
   await page.evaluate((url) => { window.location.replace(url); }, adminUrl).catch(() => {});
   await human.delay(5000, 7000);
   const url = page.url();
-  console.log(`[reset] landed: ${url.slice(0, 100)}`);
+  log.info(`[reset] landed: ${url.slice(0, 100)}`);
   await page.evaluate(() => window.scrollTo(0, 0));
   await human.delay(1000, 1500);
 }
@@ -102,114 +157,86 @@ async function resetToAdminPage(page) {
 // Returns false if we're still in the tag panel (caller must call exitTagPanel)
 async function tagPersonInImage(page, profileUrl, realName, headline) {
   try {
-    if (!realName) { console.log('[tag] No name, skipping'); return false; }
-    console.log(`[tag] Tagging: ${realName}`);
+    if (!realName) { log.info('[tag] No name, skipping'); return false; }
+    log.info(`[tag] Tagging: ${realName}`);
 
     const tagBtn = page.locator('button').filter({ hasText: /^\s*Tag\s*$/ }).first();
     if (!await tagBtn.isVisible().catch(() => false)) {
-      console.log('[tag] Tag button not visible, skipping');
+      log.info('[tag] Tag button not visible, skipping');
       return false;
     }
-    await tagBtn.click();
+    await human.clickLocatorPage(page, tagBtn);
     await human.delay(1200, 1800);
 
-    // Click face area
+    // Click face area with Bezier mouse
     const imageEl = page.locator('img[class*="media"], canvas, .media-editor img').first();
     const imgBox = await imageEl.boundingBox().catch(() => null);
     if (imgBox) {
-      await page.mouse.click(imgBox.x + imgBox.width * 0.45, imgBox.y + imgBox.height * 0.3);
+      await human.clickPage(page, imgBox.x + imgBox.width * 0.45, imgBox.y + imgBox.height * 0.3);
       await human.delay(1200, 1800);
     }
 
     // Type name in search
     const searchInput = page.locator('input[placeholder*="name"], input[placeholder*="Type"]').first();
     if (!await searchInput.isVisible().catch(() => false)) {
-      console.log('[tag] Search input not visible');
+      log.info('[tag] Search input not visible');
       return false; // still in tag panel → caller exits
     }
-    await searchInput.click();
-    await page.keyboard.type(realName, { delay: 80 });
-    await human.delay(15000, 17000); // wait for LinkedIn to load correct profile results
+    await human.clickLocatorPage(page, searchInput);
+    await human.typePage(page, realName);
+    await human.idleDriftPage(page, 15000 + Math.random() * 2000); // drift mouse while LinkedIn loads results
 
-    // Get ALL result texts + HTML in ONE batch call
-    // textContent for name/headline matching, innerHTML for slug (appears in href attrs)
+    // Get result texts for headline matching
     const resultSel = '[role="option"], li[class*="result"], li[class*="selectable"]';
-    const [texts, htmls] = await Promise.all([
-      page.locator(resultSel).evaluateAll(els => els.map(el => el.textContent || '')).catch(() => []),
-      page.locator(resultSel).evaluateAll(els => els.map(el => el.innerHTML || '')).catch(() => []),
-    ]);
-    console.log(`[tag] ${texts.length} result(s)`);
+    const texts = await page.locator(resultSel).evaluateAll(els => els.map(el => el.textContent || '')).catch(() => []);
+    log.info(`[tag] ${texts.length} result(s)`);
 
     if (texts.length === 0) {
-      console.log('[tag] No results');
+      log.info('[tag] No results');
       return false; // still in tag panel
     }
 
-    const slug = profileUrl.split('/in/')[1]?.replace(/\/+$/, '') || '';
+    // ── Match ONLY by headline (Voyager API headline vs result text) ──
+    // No fallbacks — skip tag if headline doesn't match or headline is missing.
     let bestIdx = -1;
     let bestReason = '';
 
-    if (texts.length === 1) {
-      // Only 1 result — tag it
-      bestIdx = 0;
-      bestReason = 'only-result';
-    } else {
-      const nameLower = realName.toLowerCase();
+    if (!headline) {
+      log.info('[tag] No headline from Voyager API — skipping tag');
+      await searchInput.fill('').catch(() => {});
+      await human.delay(500, 800);
+      return false;
+    }
 
-      // Priority 1: slug in innerHTML (unique per person)
+    const nameLower = realName.toLowerCase();
+    const headWords = headline.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+
+    if (headWords.length > 0) {
       for (let i = 0; i < texts.length; i++) {
-        if (slug && (htmls[i] || '').toLowerCase().includes(slug.toLowerCase())) {
-          bestIdx = i; bestReason = 'slug'; break;
-        }
-      }
-
-      // Priority 2: headline match — profile headline vs result text
-      if (bestIdx === -1 && headline) {
-        // Use significant words from headline (skip short/common words)
-        const headWords = headline.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-        if (headWords.length > 0) {
-          for (let i = 0; i < texts.length; i++) {
-            const t = texts[i].toLowerCase();
-            if (!t.includes(nameLower)) continue;
-            // Count how many headline words appear in the result
-            const matches = headWords.filter(w => t.includes(w)).length;
-            if (matches >= Math.min(2, headWords.length)) {
-              bestIdx = i; bestReason = `headline(${matches}/${headWords.length})`; break;
-            }
-          }
-        }
-      }
-
-      // Priority 3: unique 1st-degree connection with name
-      if (bestIdx === -1) {
-        const firstDegreeMatches = texts.reduce((acc, t, i) => {
-          if (t.includes('1st') && t.toLowerCase().includes(nameLower)) acc.push(i);
-          return acc;
-        }, []);
-        if (firstDegreeMatches.length === 1) {
-          bestIdx = firstDegreeMatches[0];
-          bestReason = 'name+1st-unique';
+        const t = texts[i].toLowerCase();
+        if (!t.includes(nameLower)) continue;
+        const matches = headWords.filter(w => t.includes(w)).length;
+        if (matches >= Math.min(2, headWords.length)) {
+          bestIdx = i;
+          bestReason = `headline(${matches}/${headWords.length})`;
+          break;
         }
       }
     }
 
     if (bestIdx === -1) {
-      console.log(`[tag] ${texts.length} results — no confident match, clearing search + exiting tag`);
-      // Clear search so dropdown closes → puts us back at face-click state
-      // Then ONE Back click returns to media editor (avoids double-Back overshoot)
+      log.info(`[tag] ${texts.length} results — headline not matched, skipping tag`);
       await searchInput.fill('').catch(() => {});
       await human.delay(500, 800);
-      return false; // caller will call exitTagPanel (1 Back click = straight to editor)
-    }
-    console.log(`[tag] Match idx=${bestIdx} (${bestReason}) among ${texts.length} results`);
-
-    // Click in browser context — avoids stale elements
-    const clicked = await page.locator(resultSel).evaluateAll((els, idx) => {
-      if (els[idx]) { els[idx].click(); return true; }
       return false;
-    }, bestIdx).catch(() => false);
-    if (!clicked) {
-      console.log('[tag] Result click failed');
+    }
+    log.info(`[tag] Match idx=${bestIdx} (${bestReason}) among ${texts.length} results`);
+
+    // Click result with Bezier mouse
+    try {
+      await human.clickLocatorPage(page, page.locator(resultSel).nth(bestIdx));
+    } catch (e) {
+      log.warn('[tag] Result click failed');
       return false;
     }
     await human.delay(1000, 1500);
@@ -217,17 +244,17 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
     const addBtn = page.getByRole('button', { name: 'Add' });
     const addEnabled = await addBtn.isEnabled({ timeout: 8000 }).catch(() => false);
     if (addEnabled) {
-      await addBtn.click({ timeout: 3000 }).catch(() => {});
+      await human.clickLocatorPage(page, addBtn).catch(() => {});
       await human.delay(1000, 1500);
-      console.log(`[tag] ✅ Tagged (${bestReason}):`, realName);
+      log.success(`[tag] ✅ Tagged (${bestReason}): ${realName}`);
       // LinkedIn auto-closes tag panel after Add → return true (don't call exitTagPanel)
       return true;
     } else {
-      console.log(`[tag] Add button disabled (restricted)`);
+      log.warn(`[tag] Add button disabled (restricted)`);
       return false; // still in tag panel → caller exits
     }
   } catch (e) {
-    console.log('[tag] Error:', e.message.slice(0, 80));
+    log.error(`[tag] Error: ${e.message.slice(0, 80)}`);
     return false;
   }
 }
@@ -241,15 +268,15 @@ async function exitTagPanel(page) {
   const backBtn = page.locator(backSel).first();
   const visible = await backBtn.isVisible({ timeout: 2000 }).catch(() => false);
   if (visible) {
-    await backBtn.click({ timeout: 3000 }).catch(() => {});
-    console.log('[tag] Back → exited tag panel');
+    await human.clickLocatorPage(page, backBtn).catch(() => {});
+    log.info('[tag] Back → exited tag panel');
     await human.delay(1000, 1500);
   }
 }
 
 // ── Post one person ───────────────────────────────────────────────
 async function postPerson(page, person) {
-  console.log(`\nPosting: ${person.name}`);
+  log.info(`\nPosting: ${person.name}`);
 
   // 0. Fetch real LinkedIn name + headline BEFORE opening composer (clean page context)
   // Normalize URL: linkedin.com → www.linkedin.com (avoids CORS block from www. page)
@@ -298,45 +325,44 @@ async function postPerson(page, person) {
       profileHeadline = ogParts.slice(1).join(' - ').trim() || null;
     }
 
-    if (realLinkedInName) console.log(`[name] ${realLinkedInName}${profileHeadline ? ` | ${profileHeadline}` : ''} (from LinkedIn URL)`);
+    if (realLinkedInName) log.info(`[name] ${realLinkedInName}${profileHeadline ? ` | ${profileHeadline}` : ''} (from LinkedIn URL)`);
     else {
       realLinkedInName = person.name || null;
-      console.log(`[name] URL fetch empty, using txt name as fallback: ${realLinkedInName}`);
+      log.info(`[name] URL fetch empty, using txt name as fallback: ${realLinkedInName}`);
     }
   } catch (e) {
     // Fall back to txt NAME field so tagging still has a chance
     realLinkedInName = person.name || null;
-    console.log(`[name] fetch failed (${e.message.slice(0,40)}), using txt name: ${realLinkedInName}`);
+    log.warn(`[name] fetch failed (${e.message.slice(0,40)}), using txt name: ${realLinkedInName}`);
   }
 
   // 1. Ensure clean admin page
   await safeStep('reset-page', () => resetToAdminPage(page), 25000);
 
   // 2. Click +Create
-  console.log(`[post] current URL: ${page.url().slice(0, 90)}`);
+  log.info(`[post] current URL: ${page.url().slice(0, 90)}`);
   const createBtn = page.locator('button').filter({ hasText: /^\s*Create\s*$/ }).first();
   await safeStep('create-visible', () => createBtn.waitFor({ state: 'visible', timeout: 30000 }), 30000);
   await createBtn.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
   await human.delay(400, 700);
-  await createBtn.click({ timeout: 5000 });
-  console.log('✅ +Create');
+  await human.clickLocatorPage(page, createBtn);
+  selectorStore.recordHit('linkedin', 'create-visible');
+  log.success('✅ +Create');
   await human.delay(2000, 3000);
 
   // 3. Start a post
   const startPost = page.locator('a, button, li, [role="menuitem"]').filter({ hasText: 'Start a post' }).first();
   await safeStep('start-post-visible', () => startPost.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
-  const startBox = await startPost.boundingBox();
-  await page.mouse.move(startBox.x + startBox.width/2, startBox.y + startBox.height/2, { steps: 6 });
-  await human.delay(200, 400);
-  await startPost.click();
-  console.log('✅ Start a post');
+  await human.clickLocatorPage(page, startPost);
+  selectorStore.recordHit('linkedin', 'start-post-visible');
+  log.success('✅ Start a post');
   await human.delay(1500, 2500);
 
   // 4. Upload image
   if (person.imagePath) {
     const addMedia = page.locator('button[aria-label="Add media"]');
     await safeStep('add-media-visible', () => addMedia.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
-    await addMedia.click();
+    await human.clickLocatorPage(page, addMedia);
     await human.delay(2000, 2500);
 
     // Strategy 1: set file directly on hidden input (avoids OS dialog entirely)
@@ -357,9 +383,9 @@ async function postPerson(page, person) {
       const nextEnabled = await page.getByRole('button', { name: 'Next' }).isEnabled().catch(() => false);
       if (nextEnabled) {
         uploaded = true;
-        console.log('✅ Image uploaded (direct input)');
+        log.success('✅ Image uploaded (direct input)');
       } else {
-        console.log('[upload] direct input: Next still disabled, trying filechooser...');
+        log.warn('[upload] direct input: Next still disabled, trying filechooser...');
       }
     }
 
@@ -375,10 +401,10 @@ async function postPerson(page, person) {
           ]);
           await fileChooser.setFiles(person.imagePath);
           uploaded = true;
-          console.log('✅ Image uploaded (filechooser)');
+          log.success('✅ Image uploaded (filechooser)');
           await human.delay(2500, 3500);
         } catch (e) {
-          console.log('[upload] filechooser failed:', e.message.slice(0, 60));
+          log.warn(`[upload] filechooser failed: ${e.message.slice(0, 60)}`);
           await page.keyboard.press('Escape').catch(() => {});
           await human.delay(800, 1200);
         }
@@ -401,8 +427,8 @@ async function postPerson(page, person) {
     const nextBtn = page.getByRole('button', { name: 'Next' });
     const nextVisible = await nextBtn.isVisible({ timeout: 5000 }).catch(() => false);
     if (nextVisible) {
-      await nextBtn.click();
-      console.log('✅ Next');
+      await human.clickLocatorPage(page, nextBtn);
+      log.success('✅ Next');
     } else {
       // Tag panel may still be overlaying Next — force click via JS
       const clicked = await page.evaluate(() => {
@@ -411,7 +437,7 @@ async function postPerson(page, person) {
         return false;
       });
       if (!clicked) throw new Error('Next button not found');
-      console.log('✅ Next (force-clicked)');
+      log.success('✅ Next (force-clicked)');
     }
     await human.delay(1500, 2500);
   }
@@ -419,39 +445,48 @@ async function postPerson(page, person) {
   // 7. Type caption
   const editor = page.locator('[contenteditable="true"]').first();
   await safeStep('editor-visible', () => editor.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
-  await editor.click();
-  await page.keyboard.type(person.caption, { delay: 65 + Math.random() * 50 });
-  console.log('✅ Caption typed');
+  await human.clickLocatorPage(page, editor);
+  if (!person.caption) throw new Error('Caption is empty — check txt file');
+  await human.typePage(page, person.caption);
+  log.success('✅ Caption typed');
   await human.delay(1500, 2000);
 
   // 8. Post
   const postBtn = page.getByRole('button', { name: 'Post', exact: true });
   await safeStep('post-btn-visible', () => postBtn.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
   await human.delay(1200, 2000);
-  await postBtn.click();
-  console.log('✅ POSTED');
+  await human.clickLocatorPage(page, postBtn);
+  selectorStore.recordHit('linkedin', 'post-btn-visible');
+  log.success('✅ POSTED');
   markPosted(person.url, person.name, person.folder);
   await human.delay(2000, 3000);
 
-  // 9. Scroll 2-10 times (human reads feed after posting)
+  // 9. Read feed naturally after posting — variable scroll depth, occasional backtrack
   const scrollCount = 2 + Math.floor(Math.random() * 9);
-  console.log(`Scrolling ${scrollCount}x...`);
+  log.info(`Scrolling ${scrollCount}x...`);
   for (let i = 0; i < scrollCount; i++) {
-    await page.mouse.wheel(0, 100 + Math.random() * 140);
-    await human.delay(600, 1800);
+    await human.scrollWheelPage(page, 80 + Math.random() * 160);
+    await human.idleDriftPage(page, 800 + Math.random() * 1400);
+    if (Math.random() < 0.3) {
+      await human.scrollWheelPage(page, -(30 + Math.random() * 60));
+      await human.delay(400, 900);
+    }
   }
 
-  // 10. Back to top
-  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }));
-  await human.delay(1000, 1500);
-  console.log('✅ Back to top');
+  // 10. Scroll back to top gradually (not an instant JS jump)
+  const upScrolls = 3 + Math.floor(Math.random() * 4);
+  for (let i = 0; i < upScrolls; i++) {
+    await human.scrollWheelPage(page, -(140 + Math.random() * 100));
+    await human.delay(150, 400);
+  }
+  log.success('✅ Back to top');
 }
 
 // ── Main loop ─────────────────────────────────────────────────────
 async function run() {
   const browser = await chromium.connectOverCDP('http://localhost:9229');
   const page = browser.contexts().flatMap(c => c.pages()).find(p => p.url().includes('linkedin.com'));
-  if (!page) return console.log('LinkedIn not open. Open Silk → click LinkedIn first.');
+  if (!page) return log.warn('LinkedIn not open. Open Silk → click LinkedIn first.');
 
   let count = 0;
   let skipped = 0;
@@ -459,30 +494,41 @@ async function run() {
 
   while (true) {
     const person = getNextPerson(attempted);
-    if (!person) { console.log('\nAll posts done for today.'); break; }
+    if (!person) { log.success('\nAll posts done for today.'); break; }
 
     attempted.add(person.url);
     count++;
-    console.log(`\n${'─'.repeat(50)}`);
-    console.log(`Post ${count}: ${person.name}`);
+    log.info(`\n${'─'.repeat(50)}`);
+    log.info(`Post ${count}: ${person.name}`);
 
     try {
       await postPerson(page, person);
     } catch (e) {
-      console.log(`\n⚠️  SKIP: ${person.name} — ${e.message.slice(0, 120)}`);
+      log.warn(`\n⚠️  SKIP: ${person.name} — ${e.message.slice(0, 120)}`);
       skipped++;
+      // Extract step label from TIMEOUT messages for targeted diagnostics
+      const stepLabel = e.message.match(/TIMEOUT: ([^\s(]+)/)?.[1] || 'unknown-step';
+      await diagnose(page, stepLabel);
       try { await resetToAdminPage(page); } catch (_) {}
-      await human.delay(3000, 5000);
+      await human.delay(15000, 25000);
       continue;
     }
 
-    // Human pause between posts
-    const pause = 3000 + Math.random() * 5000;
-    console.log(`Pausing ${Math.round(pause/1000)}s before next post...`);
-    await new Promise(r => setTimeout(r, pause));
+    // Mid-session break every 6 successful posts
+    const successCount = count - skipped;
+    if (successCount > 0 && successCount % 6 === 0) {
+      const breakMin = 8 + Math.random() * 7; // 8–15 min
+      log.info(`\n☕ Mid-session break: ${breakMin.toFixed(1)}min...`);
+      await new Promise(r => setTimeout(r, breakMin * 60 * 1000));
+    }
+
+    // Human pause between posts — 30–60 seconds (each post already takes 60–90s of work)
+    const pauseSec = 30 + Math.random() * 30;
+    log.info(`Pausing ${pauseSec.toFixed(1)}s before next post...`);
+    await new Promise(r => setTimeout(r, pauseSec * 1000));
   }
 
-  console.log(`\nDone. Posted ${count - skipped} people. Skipped: ${skipped}.`);
+  log.success(`\nDone. Posted ${count - skipped} people. Skipped: ${skipped}.`);
 }
 
-run().catch(console.error);
+run().catch(e => log.error(e.message || String(e)));

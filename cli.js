@@ -139,6 +139,35 @@ program
     }
   });
 
+// ── sc read-page ──────────────────────────────────────────────────
+program
+  .command('read-page')
+  .description('Dump all visible interactive elements — helps Claude learn a new platform')
+  .option('-p, --platform <platform>', 'Platform or custom ID (e.g. custom_1234567890)', 'linkedin')
+  .option('--html', 'Also include full page HTML source')
+  .action(async (opts) => {
+    const res = await send({
+      platform: opts.platform,
+      action: 'read_page',
+      payload: { includeHtml: !!opts.html },
+    });
+    if (res.ok) {
+      console.log(`\nPage: ${res.result.url}`);
+      console.log(`Title: ${res.result.title}`);
+      console.log(`\nInteractive elements (${res.result.elements.length}):`);
+      res.result.elements.forEach(el => {
+        const label = el.ariaLabel || el.text || el.placeholder || '';
+        console.log(`  [${el.tag}] ${label.slice(0, 60)}  (${el.x},${el.y})`);
+      });
+      if (res.result.html) {
+        console.log('\n── HTML ──\n');
+        console.log(res.result.html.slice(0, 4000) + (res.result.html.length > 4000 ? '\n... (truncated)' : ''));
+      }
+    } else {
+      console.error(`❌ ${res.error || 'Failed'}`);
+    }
+  });
+
 // ── HTTP sender ───────────────────────────────────────────────────
 function send(cmd) {
   return new Promise((resolve) => {

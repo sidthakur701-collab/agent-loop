@@ -7,3 +7,5 @@ posted-log.json
 debug-*.js
 *.png
 *.jpg
+.wwebjs_cache/
+selector-cache.json
