@@ -417,9 +417,12 @@ async function postPerson(page, person) {
       const slug = url.split('/in/')[1]?.replace(/\//g, '').split('?')[0] || '';
       try {
         const apiRes = await fetch(`/voyager/api/identity/dash/profiles?q=memberIdentity&memberIdentity=${slug}`, {
+          credentials: 'include',
           headers: {
-            'Accept': 'application/vnd.linkedin.normalized+json+2.1',
-            'csrf-token': csrfToken,
+            'Accept':                    'application/vnd.linkedin.normalized+json+2.1',
+            'csrf-token':                csrfToken,
+            'x-restli-protocol-version': '2.0.0',
+            'x-li-lang':                 'en_US',
           }
         });
         if (!apiRes.ok) return { voyagerStatus: apiRes.status };
