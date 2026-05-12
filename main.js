@@ -507,6 +507,14 @@ async function handleCommand(cmd) {
     return { cursor, bounds };
   }
 
+  // get_csrf — reads JSESSIONID from persist:linkedin partition (HttpOnly, inaccessible to JS)
+  if (action === "get_csrf") {
+    const ses = session.fromPartition('persist:linkedin');
+    const cookies = await ses.cookies.get({ url: 'https://www.linkedin.com' });
+    const jsession = cookies.find(c => c.name === 'JSESSIONID')?.value?.replace(/"/g, '') || '';
+    return { csrfToken: jsession };
+  }
+
   // read_page — works on ANY platform, returns visible interactive elements
   // Used by Claude to understand new/custom platforms before writing automation
   if (action === "read_page") {

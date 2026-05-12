@@ -303,25 +303,21 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
     let bestIdx  = -1;
     let bestReason = '';
 
-    // Priority 1 — slug in innerHTML (most reliable, immune to name variants)
+    // Priority 1 — slug in innerHTML (works if LinkedIn renders profile hrefs in tag results)
     if (slug) {
       const idx = htmls.findIndex(h => h.includes(`/in/${slug}`));
       if (idx >= 0) { bestIdx = idx; bestReason = `slug(${slug})`; }
     }
 
-    // Priority 2 — headline word match (≥2 significant words from Voyager headline)
-    if (bestIdx === -1) {
-      if (!headline) {
-        log.info('[tag] No Voyager headline — skipping headline match');
-      } else {
-        const headWords = headline.toLowerCase().split(/\s+/).filter(w => w.length > 3);
-        for (let i = 0; i < texts.length; i++) {
-          const t = texts[i].toLowerCase();
-          if (!t.includes(nameLower)) continue;
-          const matches = headWords.filter(w => t.includes(w)).length;
-          if (matches >= Math.min(2, headWords.length)) {
-            bestIdx = i; bestReason = `headline(${matches}/${headWords.length})`; break;
-          }
+    // Priority 2 — Voyager headline word match (≥2 significant words)
+    if (bestIdx === -1 && headline) {
+      const headWords = headline.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+      for (let i = 0; i < texts.length; i++) {
+        const t = texts[i].toLowerCase();
+        if (!t.includes(nameLower)) continue;
+        const matches = headWords.filter(w => t.includes(w)).length;
+        if (matches >= Math.min(2, headWords.length)) {
+          bestIdx = i; bestReason = `headline(${matches}/${headWords.length})`; break;
         }
       }
     }
@@ -334,9 +330,18 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
       if (firstDeg.length === 1) { bestIdx = firstDeg[0].i; bestReason = 'unique-1st'; }
     }
 
-    // Priority 4 — single result whose text contains the full name
+    // Priority 4 — single result with name match
     if (bestIdx === -1 && texts.length === 1 && texts[0].toLowerCase().includes(nameLower)) {
       bestIdx = 0; bestReason = 'single-result';
+    }
+
+    // Priority 5 — exactly one result has a degree badge (any degree) + name match
+    // Catches cases like Ezra Goldman where Voyager fails but only one result has a connection
+    if (bestIdx === -1) {
+      const connected = texts
+        .map((t, i) => ({ t, i }))
+        .filter(({ t }) => t.toLowerCase().includes(nameLower) && /\b(1st|2nd|3rd)\b/.test(t));
+      if (connected.length === 1) { bestIdx = connected[0].i; bestReason = 'unique-connected'; }
     }
 
     if (bestIdx === -1) {
@@ -400,9 +405,10 @@ async function postPerson(page, person) {
   let realLinkedInName = null;
   let profileHeadline = null;
   try {
-    // Get JSESSIONID via Patchright — bypasses HttpOnly, needed as Voyager csrf-token
-    const cookies   = await page.context().cookies();
-    const jsession  = (cookies.find(c => c.name === 'JSESSIONID')?.value || '').replace(/"/g, '');
+    // Get JSESSIONID from Electron's persist:linkedin partition — the only reliable source
+    // (HttpOnly cookies are invisible to JS and to Patchright's CDP cookie context)
+    const csrfRes  = await sendCommand({ platform: 'linkedin', action: 'get_csrf' });
+    const jsession = csrfRes.ok ? (csrfRes.result?.csrfToken || '') : '';
 
     log.info(`[voyager] csrf=${jsession ? 'present' : 'MISSING'}`);
 
