@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Silk HUD</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500&display=swap" rel="stylesheet">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%; height: 100%;
+      background: transparent;
+      overflow: hidden;
+      font-family: 'Poppins', -apple-system, sans-serif;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    .capsule {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      height: 52px;
+      background: rgba(10, 15, 7, 0.92);
+      border: 1px solid rgba(255,255,255,0.09);
+      border-radius: 100px;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.55), 0 1px 0 rgba(255,255,255,0.04) inset;
+      -webkit-app-region: drag;
+      padding: 0 6px 0 14px;
+      overflow: hidden;
+    }
+
+    /* ── Status dot ── */
+    .dot-wrap {
+      flex-shrink: 0;
+      width: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      -webkit-app-region: no-drag;
+    }
+    .dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: #3d3d3d;
+      transition: background 0.4s;
+      flex-shrink: 0;
+    }
+    .dot.live   { background: #ff3b30; animation: pulse 1.6s ease-in-out infinite; }
+    .dot.paused { background: #ff9f0a; }
+    .dot.idle   { background: #3d3d3d; }
+
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(255,59,48,0.6); }
+      50%      { box-shadow: 0 0 0 5px rgba(255,59,48,0); }
+    }
+
+    /* ── Divider ── */
+    .div {
+      width: 1px; height: 22px;
+      background: rgba(255,255,255,0.07);
+      margin: 0 10px;
+      flex-shrink: 0;
+    }
+
+    /* ── Person + step ── */
+    .info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      width: 148px;
+      flex-shrink: 0;
+    }
+    .person {
+      font-size: 11.5px; font-weight: 500;
+      color: rgba(255,255,255,0.88);
+      letter-spacing: 0.1px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .step {
+      font-size: 9.5px; font-weight: 300;
+      color: rgba(255,255,255,0.32);
+      letter-spacing: 0.3px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    /* ── Timer ── */
+    .timer-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 68px;
+      flex-shrink: 0;
+    }
+    .timer {
+      font-size: 16px; font-weight: 300;
+      color: #4ade80;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 1px;
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      transition: color 0.3s;
+    }
+    .timer.paused { color: #ff9f0a; }
+    .timer.idle   { color: rgba(255,255,255,0.2); }
+    .timer-label {
+      font-size: 8px; font-weight: 300;
+      color: rgba(255,255,255,0.18);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      margin-top: 1px;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      -webkit-app-region: no-drag;
+      margin-left: 2px;
+    }
+    .btn {
+      width: 30px; height: 30px;
+      border-radius: 50%;
+      border: none; outline: none;
+      background: transparent;
+      color: rgba(255,255,255,0.35);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: background 0.18s, color 0.18s, transform 0.1s;
+      font-size: 11px;
+    }
+    .btn:hover { background: rgba(255,255,255,0.07); color: rgba(255,255,255,0.8); }
+    .btn:active { transform: scale(0.88); }
+    .btn.primary { color: #4ade80; }
+    .btn.primary:hover { background: rgba(74,222,128,0.1); color: #4ade80; }
+    .btn.danger  { color: rgba(255,59,48,0.5); }
+    .btn.danger:hover  { background: rgba(255,59,48,0.08); color: #ff3b30; }
+    .btn:disabled { opacity: 0.2; cursor: default; pointer-events: none; }
+
+    /* ── Progress bar (thin strip under capsule content) ── */
+    .progress-wrap {
+      position: absolute;
+      bottom: 0; left: 14px; right: 14px;
+      height: 2px;
+      background: rgba(255,255,255,0.04);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #4ade80, #22c55e);
+      border-radius: 2px;
+      width: 0%;
+      transition: width 0.8s linear;
+    }
+
+    /* Posted count badge */
+    .badge {
+      font-size: 9px; font-weight: 400;
+      color: rgba(255,255,255,0.22);
+      letter-spacing: 0.5px;
+      margin-right: 6px;
+      flex-shrink: 0;
+      -webkit-app-region: no-drag;
+    }
+  </style>
+</head>
+<body>
+  <div class="capsule" id="capsule">
+    <div class="dot-wrap"><div class="dot idle" id="dot"></div></div>
+
+    <div class="div"></div>
+
+    <div class="info">
+      <div class="person" id="person">Silk ready</div>
+      <div class="step"   id="step">Waiting to start</div>
+    </div>
+
+    <div class="div"></div>
+
+    <div class="timer-wrap">
+      <div class="timer idle" id="timer">--:--</div>
+      <div class="timer-label" id="timer-label">elapsed</div>
+    </div>
+
+    <div class="div"></div>
+
+    <div class="badge" id="badge">0 done</div>
+
+    <div class="controls">
+      <button class="btn primary" id="btn-start" title="Start" onclick="ctrl('start')">
+        <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M0 0l10 6-10 6z"/></svg>
+      </button>
+      <button class="btn" id="btn-pause" title="Pause" onclick="ctrl('pause')" disabled>
+        <svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><rect x="0" y="0" width="3.5" height="12"/><rect x="6.5" y="0" width="3.5" height="12"/></svg>
+      </button>
+      <button class="btn danger" id="btn-stop" title="Stop" onclick="ctrl('stop')" disabled>
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor"><rect width="10" height="10" rx="1.5"/></svg>
+      </button>
+    </div>
+
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progress"></div>
+    </div>
+  </div>
+
+  <script>
+    let timerInterval = null;
+    let timerStart    = null;
+    let timerMode     = 'elapsed'; // 'elapsed' | 'countdown'
+    let countdownEnd  = null;
+    let state         = 'idle';    // idle | live | paused | stopped
+
+    function pad(n) { return String(Math.floor(n)).padStart(2, '0'); }
+    function fmt(secs) {
+      const m = Math.floor(secs / 60), s = secs % 60;
+      return `${pad(m)}:${pad(s)}`;
+    }
+
+    function startTimer(mode, seconds) {
+      clearInterval(timerInterval);
+      timerMode = mode;
+      if (mode === 'elapsed') {
+        timerStart = Date.now();
+        timerInterval = setInterval(() => {
+          const elapsed = Math.floor((Date.now() - timerStart) / 1000);
+          document.getElementById('timer').textContent = fmt(elapsed);
+          document.getElementById('timer-label').textContent = 'elapsed';
+        }, 1000);
+      } else {
+        countdownEnd = Date.now() + seconds * 1000;
+        timerInterval = setInterval(() => {
+          const rem = Math.max(0, Math.ceil((countdownEnd - Date.now()) / 1000));
+          document.getElementById('timer').textContent = fmt(rem);
+          document.getElementById('timer-label').textContent = 'next post';
+          if (rem === 0) clearInterval(timerInterval);
+        }, 500);
+      }
+    }
+
+    function setIdle()    { setDot('idle');   setTimerColor('idle');   }
+    function setLive()    { setDot('live');   setTimerColor('live');   }
+    function setPaused()  { setDot('paused'); setTimerColor('paused'); }
+
+    function setDot(s) {
+      const d = document.getElementById('dot');
+      d.className = 'dot ' + s;
+    }
+    function setTimerColor(s) {
+      const t = document.getElementById('timer');
+      t.className = 'timer ' + (s === 'idle' ? 'idle' : s === 'paused' ? 'paused' : '');
+    }
+
+    // Receive updates from main process
+    window.hud.onUpdate((data) => {
+      const { type, person, step, posted, total, countdown } = data;
+
+      if (type === 'start') {
+        state = 'live';
+        setLive();
+        document.getElementById('btn-start').disabled = true;
+        document.getElementById('btn-pause').disabled = false;
+        document.getElementById('btn-stop').disabled  = false;
+        document.getElementById('person').textContent = person || 'Starting...';
+        document.getElementById('step').textContent   = step   || '—';
+        startTimer('elapsed');
+      }
+
+      if (type === 'step') {
+        document.getElementById('person').textContent = person || '—';
+        document.getElementById('step').textContent   = step   || '—';
+        startTimer('elapsed');
+      }
+
+      if (type === 'pause_between') {
+        document.getElementById('person').textContent = '—';
+        document.getElementById('step').textContent   = 'Pausing between posts';
+        startTimer('countdown', countdown || 30);
+      }
+
+      if (type === 'paused') {
+        state = 'paused';
+        setPaused();
+        document.getElementById('step').textContent = 'Paused';
+        clearInterval(timerInterval);
+        document.getElementById('btn-pause').title = 'Resume';
+        document.getElementById('btn-pause').innerHTML = `<svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M0 0l10 6-10 6z"/></svg>`;
+      }
+
+      if (type === 'resumed') {
+        state = 'live';
+        setLive();
+        document.getElementById('btn-pause').title = 'Pause';
+        document.getElementById('btn-pause').innerHTML = `<svg width="10" height="12" viewBox="0 0 10 12" fill="currentColor"><rect x="0" y="0" width="3.5" height="12"/><rect x="6.5" y="0" width="3.5" height="12"/></svg>`;
+        startTimer('elapsed');
+      }
+
+      if (type === 'done' || type === 'stopped') {
+        state = 'idle';
+        setIdle();
+        clearInterval(timerInterval);
+        document.getElementById('timer').textContent     = '--:--';
+        document.getElementById('timer-label').textContent = 'elapsed';
+        document.getElementById('person').textContent    = type === 'done' ? 'All done!' : 'Stopped';
+        document.getElementById('step').textContent      = `${posted || 0} posted today`;
+        document.getElementById('btn-start').disabled   = false;
+        document.getElementById('btn-pause').disabled   = true;
+        document.getElementById('btn-stop').disabled    = true;
+        document.getElementById('progress').style.width = type === 'done' ? '100%' : '0%';
+      }
+
+      if (posted !== undefined && total) {
+        document.getElementById('badge').textContent = `${posted}/${total}`;
+        document.getElementById('progress').style.width = `${Math.round((posted/total)*100)}%`;
+      }
+    });
+
+    function ctrl(action) {
+      if (action === 'pause' && state === 'paused') action = 'resume';
+      window.hud.control(action);
+    }
+  </script>
+</body>
+</html>

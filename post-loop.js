@@ -73,6 +73,31 @@ function markPosted(url, name, folder, verified = true) {
   log.info(`[log] Saved${verified ? '' : ' (UNVERIFIED — check LinkedIn)'}: ${name}`);
 }
 
+// ── HUD helpers ───────────────────────────────────────────────────
+let _hudTotal = 0, _hudPosted = 0;
+
+async function hudUpdate(payload) {
+  await sendCommand({ platform: 'linkedin', action: 'hud_update', payload: {
+    ...payload, posted: _hudPosted, total: _hudTotal,
+  }}).catch(() => {});
+}
+
+async function checkLoopControl(page) {
+  const r = await sendCommand({ platform: 'linkedin', action: 'loop_control' });
+  if (!r.ok) return;
+  if (r.result?.stop) throw new Error('STOPPED by user via HUD');
+  if (r.result?.paused) {
+    await hudUpdate({ type: 'paused' });
+    await showPauseBanner(page, '⏸  Automation paused via HUD — press Resume to continue');
+    while (true) {
+      await human.delay(600, 600);
+      const r2 = await sendCommand({ platform: 'linkedin', action: 'loop_control' });
+      if (r2.result?.stop)    { await hidePauseBanner(page); throw new Error('STOPPED by user via HUD'); }
+      if (!r2.result?.paused) { await hidePauseBanner(page); await hudUpdate({ type: 'resumed' }); break; }
+    }
+  }
+}
+
 // ── HTTP helper — talks to Electron command server ────────────────
 async function sendCommand(cmd) {
   try {
@@ -270,6 +295,7 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
   try {
     if (!realName) { log.info('[tag] No name, skipping'); return false; }
     log.info(`[tag] Tagging: ${realName}`);
+  await hudUpdate({ type: 'step', person: realName, step: 'Tagging in image...' }).catch(() => {});
 
     const tagBtn = page.locator('button').filter({ hasText: /^\s*Tag\s*$/ }).first();
     if (!await tagBtn.isVisible().catch(() => false)) {
@@ -494,9 +520,13 @@ async function postPerson(page, person) {
   }
 
   // 1. Ensure clean admin page
+  await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Navigating to admin...' });
+  await checkLoopControl(page);
   await safeStep('reset-page', () => resetToAdminPage(page), 25000);
 
   // 2. Click +Create
+  await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Opening composer...' });
+  await checkLoopControl(page);
   log.info(`[post] current URL: ${page.url().slice(0, 90)}`);
   const createBtn = page.locator('button').filter({ hasText: /^\s*Create\s*$/ }).first();
   await safeStep('create-visible', () => createBtn.waitFor({ state: 'visible', timeout: 30000 }), 30000);
@@ -516,6 +546,7 @@ async function postPerson(page, person) {
   await human.delay(1500, 2500);
 
   // 4. Upload image
+  await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Uploading image...' });
   if (person.imagePath) {
     const addMedia = page.locator('button[aria-label="Add media"]');
     await safeStep('add-media-visible', () => addMedia.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
@@ -600,9 +631,11 @@ async function postPerson(page, person) {
   }
 
   // 7. Type caption
+  await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Typing caption...' });
+  await checkLoopControl(page);
   const editor = page.locator('[contenteditable="true"]').first();
   await safeStep('editor-visible', () => editor.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
-  await checkCursorGuard(page); // pause if mouse is in motion before typing
+  await checkCursorGuard(page);
   await human.clickLocatorPage(page, editor);
   if (!person.caption) throw new Error('Caption is empty — check txt file');
   await human.typePage(page, person.caption);
@@ -613,7 +646,9 @@ async function postPerson(page, person) {
   const postBtn = page.getByRole('button', { name: 'Post', exact: true });
   await safeStep('post-btn-visible', () => postBtn.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
   await human.delay(1200, 2000);
-  await checkCursorGuard(page); // pause if user is touching mouse right before we post
+  await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Posting...' });
+  await checkLoopControl(page);
+  await checkCursorGuard(page);
   await human.clickLocatorPage(page, postBtn);
   selectorStore.recordHit('linkedin', 'post-btn-visible');
   log.info('✅ Post button clicked — verifying publish...');
@@ -673,6 +708,14 @@ async function run() {
 
   await initCursorRef(); // baseline cursor position for guard
 
+  // Count total unposted people for HUD progress bar
+  const _todayFolder = path.join(POSTS_ROOT, new Date().toISOString().slice(0,10));
+  _hudTotal  = fs.existsSync(_todayFolder)
+    ? fs.readdirSync(_todayFolder).filter(f => f.endsWith('.txt') && !f.startsWith('00-')).length
+    : 0;
+  _hudPosted = 0;
+  await hudUpdate({ type: 'start', person: 'Starting...', step: 'Loading today\'s posts' });
+
   let count            = 0;
   let skipped          = 0;
   let consecutiveFails = 0;
@@ -690,7 +733,8 @@ async function run() {
 
     try {
       await postPerson(page, person);
-      consecutiveFails = 0; // reset on success
+      consecutiveFails = 0;
+      _hudPosted++;
     } catch (e) {
       skipped++;
       consecutiveFails++;
@@ -733,12 +777,15 @@ async function run() {
       await new Promise(r => setTimeout(r, breakMin * 60 * 1000));
     }
 
-    const pauseSec = 30 + Math.random() * 30;
-    log.info(`Pausing ${pauseSec.toFixed(1)}s before next post...`);
+    const pauseSec = Math.round(30 + Math.random() * 30);
+    log.info(`Pausing ${pauseSec}s before next post...`);
+    await hudUpdate({ type: 'pause_between', person: '—', step: 'Human pause', countdown: pauseSec });
     await new Promise(r => setTimeout(r, pauseSec * 1000));
   }
 
-  log.success(`\nDone. Posted ${count - skipped} people. Skipped: ${skipped}.`);
+  const donePosted = count - skipped;
+  log.success(`\nDone. Posted ${donePosted} people. Skipped: ${skipped}.`);
+  await hudUpdate({ type: 'done', person: 'All done!', step: `${donePosted} posted today`, posted: donePosted });
 }
 
 run().catch(e => log.error(e.message || String(e)));

@@ -503,6 +503,18 @@ async function handleCommand(cmd) {
     return { cursor, bounds };
   }
 
+  // hud_update — post-loop sends status; opens HUD on first call
+  if (action === "hud_update") {
+    if (!hudWindow || hudWindow.isDestroyed()) openHUD();
+    setTimeout(() => hudSend(payload), 300); // slight delay to let HUD finish loading
+    return { ok: true };
+  }
+
+  // loop_control — post-loop polls for pause/stop signals from HUD
+  if (action === "loop_control") {
+    return { paused: loopControl.paused, stop: loopControl.stop };
+  }
+
   // get_csrf — reads JSESSIONID from persist:linkedin partition (HttpOnly, inaccessible to JS)
   if (action === "get_csrf") {
     const ses = session.fromPartition('persist:linkedin');
@@ -675,6 +687,51 @@ function openShortcutsPanel() {
   shortcutsWindow.loadFile(scHtmlPath);
   shortcutsWindow.on('closed', () => { shortcutsWindow = null; });
 }
+
+// ── Loop control state (read by post-loop via HTTP) ───────────────
+const loopControl = { paused: false, stop: false };
+
+// ── HUD overlay window ────────────────────────────────────────────
+let hudWindow = null;
+
+function openHUD() {
+  if (hudWindow && !hudWindow.isDestroyed()) { hudWindow.focus(); return; }
+
+  const { screen: electronScreen } = require('electron');
+  const { width } = electronScreen.getPrimaryDisplay().workAreaSize;
+  const HUD_W = 430, HUD_H = 58;
+
+  hudWindow = new BrowserWindow({
+    width: HUD_W, height: HUD_H,
+    x: Math.round((width - HUD_W) / 2), y: 16,
+    frame: false, transparent: true,
+    alwaysOnTop: true, resizable: false,
+    skipTaskbar: true, hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'hud-preload.js'),
+      contextIsolation: true,
+    },
+  });
+  hudWindow.setAlwaysOnTop(true, 'floating');
+  hudWindow.loadFile(path.join(__dirname, 'renderer', 'hud-overlay.html'));
+  hudWindow.on('closed', () => { hudWindow = null; });
+}
+
+function hudSend(data) {
+  if (hudWindow && !hudWindow.isDestroyed())
+    hudWindow.webContents.send('hud-update', data);
+}
+
+ipcMain.on('hud-control', (_, action) => {
+  if (action === 'start') {
+    loopControl.paused = false; loopControl.stop = false;
+    hudSend({ type: 'start' });
+    // post-loop.js is started externally; this just resets state
+  }
+  if (action === 'pause')  { loopControl.paused = true;  hudSend({ type: 'paused' });  }
+  if (action === 'resume') { loopControl.paused = false; hudSend({ type: 'resumed' }); }
+  if (action === 'stop')   { loopControl.stop   = true;  hudSend({ type: 'stopped' }); }
+});
 
 // ── Hub window (platform selector) ───────────────────────────────
 let hubWindow = null;
