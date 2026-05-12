@@ -262,9 +262,17 @@
       }
 
       if (type === 'step') {
+        // Go live immediately — CLI may send 'step' before 'start' arrives
+        if (state !== 'live') {
+          state = 'live'; setDot('live');
+          document.getElementById('btn-start').disabled = true;
+          document.getElementById('btn-pause').disabled = false;
+          document.getElementById('btn-stop').disabled  = false;
+        }
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || '—';
-        if (state === 'live') { setTimerClass('live'); startElapsed(); }
+        setTimerClass('live');
+        startElapsed();
       }
 
       if (type === 'pause_between') {

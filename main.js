@@ -505,8 +505,13 @@ async function handleCommand(cmd) {
 
   // hud_update — post-loop sends status; opens HUD on first call
   if (action === "hud_update") {
-    if (!hudWindow || hudWindow.isDestroyed()) openHUD();
-    setTimeout(() => hudSend(payload), 300); // slight delay to let HUD finish loading
+    if (!hudWindow || hudWindow.isDestroyed()) {
+      openHUD();
+      // Queue the update until the window finishes loading
+      hudWindow.webContents.once('did-finish-load', () => hudSend(payload));
+    } else {
+      hudSend(payload);
+    }
     return { ok: true };
   }
 

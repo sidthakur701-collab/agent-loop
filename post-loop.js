@@ -82,18 +82,29 @@ async function hudUpdate(payload) {
   }}).catch(() => {});
 }
 
-async function checkLoopControl(page) {
+async function checkLoopControl(page, stepLabel = '') {
   const r = await sendCommand({ platform: 'linkedin', action: 'loop_control' });
   if (!r.ok) return;
   if (r.result?.stop) throw new Error('STOPPED by user via HUD');
   if (r.result?.paused) {
+    const where = stepLabel ? ` (paused at: ${stepLabel})` : '';
+    log.info(`[hud] Paused by user${where}`);
     await hudUpdate({ type: 'paused' });
-    await showPauseBanner(page, '⏸  Automation paused via HUD — press Resume to continue');
+    await showPauseBanner(page, '⏸  Paused — press Resume in the HUD to continue');
+    // Wait until resumed or stopped
     while (true) {
-      await human.delay(600, 600);
+      await human.delay(500, 500);
       const r2 = await sendCommand({ platform: 'linkedin', action: 'loop_control' });
-      if (r2.result?.stop)    { await hidePauseBanner(page); throw new Error('STOPPED by user via HUD'); }
-      if (!r2.result?.paused) { await hidePauseBanner(page); await hudUpdate({ type: 'resumed' }); break; }
+      if (r2.result?.stop) {
+        await hidePauseBanner(page);
+        throw new Error('STOPPED by user via HUD');
+      }
+      if (!r2.result?.paused) {
+        await hidePauseBanner(page);
+        log.info(`[hud] Resumed — continuing from: ${stepLabel || 'current step'}`);
+        await hudUpdate({ type: 'resumed' });
+        break;
+      }
     }
   }
 }
@@ -321,7 +332,18 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
     }
     await human.clickLocatorPage(page, searchInput);
     await human.typePage(page, realName);
-    await human.idleDriftPage(page, 20000 + Math.random() * 3000); // drift mouse while LinkedIn loads results
+    // Drift mouse while LinkedIn loads tag results — check for pause signal mid-wait
+    const tagWaitMs = 20000 + Math.random() * 3000;
+    await Promise.race([
+      human.idleDriftPage(page, tagWaitMs),
+      (async () => {
+        const end = Date.now() + tagWaitMs;
+        while (Date.now() < end) {
+          await human.delay(1500, 1500);
+          await checkLoopControl(page).catch(() => {});
+        }
+      })(),
+    ]);
 
     // Get result texts for headline matching
     const resultSel = '[role="option"], li[class*="result"], li[class*="selectable"]';
@@ -780,7 +802,12 @@ async function run() {
     const pauseSec = Math.round(30 + Math.random() * 30);
     log.info(`Pausing ${pauseSec}s before next post...`);
     await hudUpdate({ type: 'pause_between', person: '—', step: 'Human pause', countdown: pauseSec });
-    await new Promise(r => setTimeout(r, pauseSec * 1000));
+    // Check for pause/stop every second during the between-post wait
+    const pauseEnd = Date.now() + pauseSec * 1000;
+    while (Date.now() < pauseEnd) {
+      await human.delay(1000, 1000);
+      await checkLoopControl(page);
+    }
   }
 
   const donePosted = count - skipped;
