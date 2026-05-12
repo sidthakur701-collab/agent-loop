@@ -690,6 +690,66 @@ function openShortcutsPanel() {
 
 // ── Loop control state (read by post-loop via HTTP) ───────────────
 const loopControl = { paused: false, stop: false };
+let   loopProcess  = null; // child process handle for post-loop.js
+
+function startPostLoop() {
+  const { spawn } = require('child_process');
+  const postsRoot = path.join(require('os').homedir(), 'Projects', 'linkedin-posts');
+  const today     = new Date().toISOString().slice(0, 10);
+  const todayDir  = path.join(postsRoot, today);
+
+  // ── Pre-flight checks ──────────────────────────────────────────
+  // 1. LinkedIn window must be open and on linkedin.com
+  const liWin = windows['linkedin'];
+  const liUrl = liWin && !liWin.isDestroyed()
+    ? (liWin._contentWC || liWin.webContents).getURL()
+    : null;
+
+  if (!liUrl || !liUrl.includes('linkedin.com')) {
+    hudSend({ type: 'error', message: 'LinkedIn not connected — open LinkedIn first from the hub' });
+    return { error: 'linkedin_not_open' };
+  }
+
+  // 2. Today's posts folder must exist
+  if (!fs.existsSync(todayDir)) {
+    hudSend({ type: 'error', message: `No posts folder for today (${today}) — add content first` });
+    return { error: 'no_folder' };
+  }
+
+  // 3. Must have unposted txt files
+  const files = fs.readdirSync(todayDir).filter(f => f.endsWith('.txt') && !f.startsWith('00-'));
+  if (files.length === 0) {
+    hudSend({ type: 'error', message: `No .txt files in today's folder — nothing to post` });
+    return { error: 'no_files' };
+  }
+
+  // 4. Avoid double-start
+  if (loopProcess && !loopProcess.killed) {
+    hudSend({ type: 'error', message: 'Loop is already running' });
+    return { error: 'already_running' };
+  }
+
+  // ── All good — spawn the loop ──────────────────────────────────
+  loopControl.paused = false;
+  loopControl.stop   = false;
+
+  loopProcess = spawn('node', ['post-loop.js'], {
+    cwd:   __dirname,
+    stdio: 'pipe',
+    env:   { ...process.env },
+  });
+
+  loopProcess.stdout.on('data', d => process.stdout.write(d));
+  loopProcess.stderr.on('data', d => process.stderr.write(d));
+
+  loopProcess.on('exit', (code) => {
+    loopProcess = null;
+    if (!loopControl.stop) hudSend({ type: 'stopped', message: 'Loop ended', posted: 0 });
+  });
+
+  console.log('[hud] post-loop.js spawned, PID:', loopProcess.pid);
+  return { ok: true };
+}
 
 // ── HUD overlay window ────────────────────────────────────────────
 let hudWindow = null;
@@ -723,14 +783,14 @@ function hudSend(data) {
 }
 
 ipcMain.on('hud-control', (_, action) => {
-  if (action === 'start') {
-    loopControl.paused = false; loopControl.stop = false;
-    hudSend({ type: 'start' });
-    // post-loop.js is started externally; this just resets state
-  }
+  if (action === 'start')  { startPostLoop(); }
   if (action === 'pause')  { loopControl.paused = true;  hudSend({ type: 'paused' });  }
   if (action === 'resume') { loopControl.paused = false; hudSend({ type: 'resumed' }); }
-  if (action === 'stop')   { loopControl.stop   = true;  hudSend({ type: 'stopped' }); }
+  if (action === 'stop')   {
+    loopControl.stop = true;
+    if (loopProcess && !loopProcess.killed) loopProcess.kill('SIGTERM');
+    hudSend({ type: 'stopped' });
+  }
 });
 
 // ── Hub window (platform selector) ───────────────────────────────

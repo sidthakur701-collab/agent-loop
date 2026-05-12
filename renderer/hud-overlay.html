@@ -291,6 +291,22 @@
         startElapsed();
       }
 
+      if (type === 'error') {
+        setDot('idle'); setTimerClass('idle');
+        clearInterval(timerInterval);
+        document.getElementById('timer').textContent = '--:--';
+        document.getElementById('person').textContent = '⚠ Cannot start';
+        document.getElementById('step').textContent   = data.message || 'Unknown error';
+        document.getElementById('btn-start').disabled = false;
+        document.getElementById('btn-pause').disabled = true;
+        document.getElementById('btn-stop').disabled  = true;
+        // flash person text orange briefly
+        const p = document.getElementById('person');
+        p.style.color = '#fb923c';
+        setTimeout(() => { p.style.color = ''; }, 3000);
+        return;
+      }
+
       if (type === 'done' || type === 'stopped') {
         state = 'idle'; setDot('idle'); setTimerClass('idle');
         clearInterval(timerInterval);
