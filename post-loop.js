@@ -118,6 +118,14 @@ async function checkCursorGuard(page) {
     const r = await sendCommand({ platform: 'linkedin', action: 'cursor_status' });
     if (!r.ok || !r.result?.cursor) return;
     const { x, y } = r.result.cursor;
+    const b = r.result.bounds;
+
+    // If cursor is outside the Silk window the user is in another app — no interference possible.
+    // Update reference so we don't fire when they return, then bail.
+    if (b && (x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height)) {
+      _cursorRefX = x; _cursorRefY = y;
+      return;
+    }
 
     if (_cursorRefX === null) { _cursorRefX = x; _cursorRefY = y; return; }
 
