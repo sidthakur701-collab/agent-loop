@@ -717,16 +717,14 @@ function openHUD() {
     width: HUD_W, height: HUD_H,
     x: Math.round((width - HUD_W) / 2), y: 16,
     frame: false, transparent: true,
-    alwaysOnTop: true, resizable: false,
+    alwaysOnTop: false, resizable: false,
     skipTaskbar: true, hasShadow: false,
-    show: false, // wait for ready-to-show before displaying
+    show: false,
     webPreferences: {
       preload: path.join(__dirname, 'hud-preload.js'),
       contextIsolation: true,
     },
   });
-  hudWindow.setAlwaysOnTop(true, 'normal'); // 'normal' avoids macOS all-spaces bleed
-  hudWindow.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: false });
   hudWindow.once('ready-to-show', () => hudWindow.show());
   hudWindow.loadFile(path.join(__dirname, 'renderer', 'hud-overlay.html'));
   hudWindow.on('closed', () => { hudWindow = null; });
