@@ -718,6 +718,7 @@ function openHUD() {
     },
   });
   hudWindow.setAlwaysOnTop(true, 'floating');
+  hudWindow.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: false });
   hudWindow.loadFile(path.join(__dirname, 'renderer', 'hud-overlay.html'));
   hudWindow.on('closed', () => { hudWindow = null; });
 }
