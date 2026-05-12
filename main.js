@@ -503,6 +503,13 @@ async function handleCommand(cmd) {
     return { cursor, bounds };
   }
 
+  // show_hud — open/show the HUD manually
+  if (action === "show_hud") {
+    openHUD();
+    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.show();
+    return { ok: true };
+  }
+
   // hud_update — post-loop sends status; opens HUD on first call
   if (action === "hud_update") {
     if (!hudWindow || hudWindow.isDestroyed()) {
@@ -712,13 +719,15 @@ function openHUD() {
     frame: false, transparent: true,
     alwaysOnTop: true, resizable: false,
     skipTaskbar: true, hasShadow: false,
+    show: false, // wait for ready-to-show before displaying
     webPreferences: {
       preload: path.join(__dirname, 'hud-preload.js'),
       contextIsolation: true,
     },
   });
-  hudWindow.setAlwaysOnTop(true, 'floating');
+  hudWindow.setAlwaysOnTop(true, 'normal'); // 'normal' avoids macOS all-spaces bleed
   hudWindow.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: false });
+  hudWindow.once('ready-to-show', () => hudWindow.show());
   hudWindow.loadFile(path.join(__dirname, 'renderer', 'hud-overlay.html'));
   hudWindow.on('closed', () => { hudWindow = null; });
 }
