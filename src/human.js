@@ -193,7 +193,6 @@ async function idleDriftPage(page, durationMs) {
       const ix = cx + (tx - cx) * (i / steps);
       const iy = cy + (ty - cy) * (i / steps);
       await page.mouse.move(ix, iy);
-      syncCursor(ix, iy);
       await delay(20, 50);
     }
     cx = tx; cy = ty;
@@ -208,7 +207,7 @@ async function idleDriftPage(page, durationMs) {
 
 let _pageX = 600, _pageY = 400; // tracked cursor position for page-based calls
 
-// Bezier mouse move via Playwright page.mouse + OS cursor sync
+// Bezier mouse move via Playwright page.mouse (CDP only — no OS cursor movement)
 async function moveMousePage(page, fromX, fromY, toX, toY) {
   const steps = 8 + Math.floor(Math.random() * 8);
   const midX  = (fromX + toX) / 2 + (Math.random() - 0.5) * 60;
@@ -218,7 +217,6 @@ async function moveMousePage(page, fromX, fromY, toX, toY) {
     const x = (1-t)*(1-t)*fromX + 2*(1-t)*t*midX + t*t*toX;
     const y = (1-t)*(1-t)*fromY + 2*(1-t)*t*midY + t*t*toY;
     await page.mouse.move(x, y);
-    syncCursor(x, y);
     await delay(8, 22);
   }
   _pageX = toX; _pageY = toY;
