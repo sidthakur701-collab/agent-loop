@@ -717,17 +717,18 @@ function openHUD() {
   hudWindow = new BrowserWindow({
     width: HUD_W, height: HUD_H,
     x: Math.round((width - HUD_W) / 2),
-    y: screenH - HUD_H - 24, // bottom centre, above dock
+    y: screenH - HUD_H - 24,
     frame: false, transparent: true,
     alwaysOnTop: true, resizable: false,
     skipTaskbar: true, hasShadow: false,
+    focusable: false, // never steals focus when clicked near or through
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'hud-preload.js'),
       contextIsolation: true,
     },
   });
-  hudWindow.setAlwaysOnTop(true, 'normal');
+  hudWindow.setAlwaysOnTop(true, 'floating');
   hudWindow.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: false });
   hudWindow.once('ready-to-show', () => hudWindow.show());
   hudWindow.loadFile(path.join(__dirname, 'renderer', 'hud-overlay.html'));
