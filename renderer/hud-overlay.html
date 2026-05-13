@@ -230,13 +230,21 @@
       clearInterval(timerInterval);
       const info = NEXT_STEP[stepName];
       if (info) {
-        // Countdown to next step
         const end = Date.now() + info.secs * 1000;
         document.getElementById('timer-label').textContent = info.next;
         timerInterval = setInterval(() => {
           const rem = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-          document.getElementById('timer').textContent = fmt(rem);
-          if (rem === 0) { clearInterval(timerInterval); document.getElementById('timer-label').textContent = '—'; }
+          if (rem > 0) {
+            document.getElementById('timer').textContent = fmt(rem);
+          } else {
+            // Countdown expired — switch to elapsed so it never freezes at 00:00
+            clearInterval(timerInterval);
+            const t0 = Date.now();
+            document.getElementById('timer-label').textContent = 'still running';
+            timerInterval = setInterval(() => {
+              document.getElementById('timer').textContent = fmt(Math.floor((Date.now()-t0)/1000));
+            }, 1000);
+          }
         }, 500);
       } else {
         // Unknown step — count up
@@ -264,7 +272,11 @@
       timerInterval = setInterval(() => {
         const rem = Math.max(0, Math.ceil((end - Date.now()) / 1000));
         document.getElementById('timer').textContent = fmt(rem);
-        if (rem === 0) { clearInterval(timerInterval); document.getElementById('timer-label').textContent = '—'; }
+        if (rem === 0) {
+          clearInterval(timerInterval);
+          document.getElementById('timer-label').textContent = '—';
+          document.getElementById('timer').textContent = '--:--';
+        }
       }, 500);
     }
 

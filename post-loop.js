@@ -796,8 +796,14 @@ async function run() {
     const successCount = count - skipped;
     if (successCount > 0 && successCount % 6 === 0) {
       const breakMin = 8 + Math.random() * 7;
+      const breakSec  = Math.round(breakMin * 60);
       log.info(`\n☕ Mid-session break: ${breakMin.toFixed(1)}min...`);
-      await new Promise(r => setTimeout(r, breakMin * 60 * 1000));
+      await hudUpdate({ type: 'pause_between', person: '—', step: `☕ Mid-session break`, countdown: breakSec });
+      const breakEnd = Date.now() + breakSec * 1000;
+      while (Date.now() < breakEnd) {
+        await human.delay(1000, 1000);
+        await checkLoopControl(page);
+      }
     }
 
     const pauseSec = Math.round(30 + Math.random() * 30);
