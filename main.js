@@ -458,6 +458,11 @@ async function handleCommand(cmd) {
     return { paused: loopControl.paused, stop: loopControl.stop };
   }
 
+  if (action === "reload_hud") {
+    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.webContents.reload();
+    return { ok: true };
+  }
+
   if (action === "pause_loop") {
     loopControl.paused = true;
     hudSend({ type: 'paused' });

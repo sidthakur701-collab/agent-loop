@@ -214,10 +214,44 @@
     function pad(n) { return String(Math.floor(Math.abs(n))).padStart(2, '0'); }
     function fmt(s)  { return `${pad(s/60)}:${pad(s%60)}`; }
 
+    // Step sequence — what comes AFTER each step, with estimated seconds
+    const NEXT_STEP = {
+      'Loading today\'s posts':  { next: 'Navigating to admin', secs: 8  },
+      'Navigating to admin...':  { next: 'Opening composer',    secs: 14 },
+      'Opening composer...':     { next: 'Uploading image',     secs: 10 },
+      'Uploading image...':      { next: 'Tagging person',      secs: 10 },
+      'Tagging in image...':     { next: 'Tag results',         secs: 6  },
+      'Waiting for tag results...':{ next: 'Typing caption',    secs: 22 },
+      'Typing caption...':       { next: 'Posting',             secs: 70 },
+      'Posting...':              { next: 'Verifying',           secs: 14 },
+    };
+
+    function startStepTimer(stepName) {
+      clearInterval(timerInterval);
+      const info = NEXT_STEP[stepName];
+      if (info) {
+        // Countdown to next step
+        const end = Date.now() + info.secs * 1000;
+        document.getElementById('timer-label').textContent = info.next;
+        timerInterval = setInterval(() => {
+          const rem = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+          document.getElementById('timer').textContent = fmt(rem);
+          if (rem === 0) { clearInterval(timerInterval); document.getElementById('timer-label').textContent = '—'; }
+        }, 500);
+      } else {
+        // Unknown step — count up
+        const t0 = Date.now();
+        document.getElementById('timer-label').textContent = '—';
+        timerInterval = setInterval(() => {
+          document.getElementById('timer').textContent = fmt(Math.floor((Date.now()-t0)/1000));
+        }, 1000);
+      }
+    }
+
     function startElapsed(label) {
       clearInterval(timerInterval);
       const t0 = Date.now();
-      document.getElementById('timer-label').textContent = label || 'this step';
+      document.getElementById('timer-label').textContent = label || '—';
       timerInterval = setInterval(() => {
         document.getElementById('timer').textContent = fmt(Math.floor((Date.now()-t0)/1000));
       }, 1000);
@@ -271,7 +305,7 @@
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || '—';
         setTimerClass('live');
-        startElapsed('this step');
+        startStepTimer(step);
       }
 
       // countdown — known-duration wait (e.g. tag search, between posts)
