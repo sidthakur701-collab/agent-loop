@@ -1,47 +1,5 @@
 // Human simulation layer — every interaction indistinguishable from a real user
-
-// ── OS cursor sync (robotjs) ──────────────────────────────────────
-// Translates BrowserView page coords → screen coords and moves the real cursor.
-// This makes Bezier moves visible on screen without affecting Patchright's CDP events.
-
-let robot = null;
-try { robot = require('robotjs'); robot.setMouseDelay(0); } catch (_) {}
-
-// Window bounds supplied by post-loop.js at startup — updated once per session
-let _winBounds = null; // { x, y, width, height }
-const TOOLBAR_H = 76;
-
-function setWindowBounds(bounds) { _winBounds = bounds; }
-
-let _lastAutoCursorX = null, _lastAutoCursorY = null;
-let _focusCache = { focused: false, at: 0 };
-
-function isSilkFocused() {
-  const now = Date.now();
-  if (now - _focusCache.at < 200) return _focusCache.focused;
-  try {
-    const val = require('fs').readFileSync(require('path').join(require('os').tmpdir(), 'silk_focused'), 'utf8').trim();
-    _focusCache = { focused: val === '1', at: now };
-  } catch (_) { _focusCache = { focused: false, at: now }; }
-  return _focusCache.focused;
-}
-
-function syncCursor(pageX, pageY) {
-  if (!robot || !_winBounds || !isSilkFocused()) return;
-  try {
-    const sx = Math.round(_winBounds.x + pageX);
-    const sy = Math.round(_winBounds.y + TOOLBAR_H + pageY);
-    robot.moveMouse(sx, sy);
-    _lastAutoCursorX = sx;
-    _lastAutoCursorY = sy;
-  } catch (_) {}
-}
-
-// Returns where automation last moved the OS cursor — used by cursor guard
-// so it doesn't mistake automation movements for human interference
-function getLastAutoCursor() {
-  return _lastAutoCursorX !== null ? { x: _lastAutoCursorX, y: _lastAutoCursorY } : null;
-}
+// Automation runs via CDP inside Silk's BrowserView — no OS cursor movement needed.
 
 // ── Delays ────────────────────────────────────────────────────────
 
@@ -204,7 +162,6 @@ async function idleDriftPage(page, durationMs) {
       const ix = cx + (tx - cx) * (i / steps);
       const iy = cy + (ty - cy) * (i / steps);
       await page.mouse.move(ix, iy);
-      syncCursor(ix, iy);
       await delay(20, 50);
     }
     cx = tx; cy = ty;
@@ -229,7 +186,6 @@ async function moveMousePage(page, fromX, fromY, toX, toY) {
     const x = (1-t)*(1-t)*fromX + 2*(1-t)*t*midX + t*t*toX;
     const y = (1-t)*(1-t)*fromY + 2*(1-t)*t*midY + t*t*toY;
     await page.mouse.move(x, y);
-    syncCursor(x, y);
     await delay(8, 22);
   }
   _pageX = toX; _pageY = toY;
@@ -300,6 +256,4 @@ module.exports = {
   type, scrollTo,
   // Playwright/Patchright page variants
   moveMousePage, clickPage, clickLocatorPage, typePage, scrollWheelPage,
-  // OS cursor sync
-  setWindowBounds, getLastAutoCursor,
 };
