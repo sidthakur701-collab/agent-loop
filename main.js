@@ -458,6 +458,18 @@ async function handleCommand(cmd) {
     return { paused: loopControl.paused, stop: loopControl.stop };
   }
 
+  if (action === "pause_loop") {
+    loopControl.paused = true;
+    hudSend({ type: 'paused' });
+    return { ok: true, paused: true };
+  }
+
+  if (action === "resume_loop") {
+    loopControl.paused = false;
+    hudSend({ type: 'resumed' });
+    return { ok: true, paused: false };
+  }
+
   if (action === "get_csrf") {
     const ses = session.fromPartition('persist:linkedin');
     const cookies = await ses.cookies.get({ url: 'https://www.linkedin.com' });
