@@ -8,7 +8,7 @@ const fs   = require('fs');
 const path = require('path');
 
 const LOG_FILE      = path.join(__dirname, 'posted-log.json');
-const POSTS_ROOT    = '/Users/farooqc/Projects/linkedin-posts';
+const POSTS_ROOT    = process.env.POSTS_ROOT || path.join(require('os').homedir(), 'Projects', 'linkedin-posts');
 const STEP_TIMEOUT  = 20000; // 20s per element wait — skip person if exceeded
 
 const MAX_CONSECUTIVE_FAILS = 3;  // stop loop if 3 in a row fail

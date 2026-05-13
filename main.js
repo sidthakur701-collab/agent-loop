@@ -845,7 +845,7 @@ ipcMain.handle('delete-custom-platform', (_, id) => {
 });
 
 // ── Focus tracking — write to temp file so human.js can read it ──
-const FOCUS_FILE = '/tmp/silk_focused';
+const FOCUS_FILE = require('path').join(require('os').tmpdir(), 'silk_focused');
 app.on('browser-window-focus', () => { try { fs.writeFileSync(FOCUS_FILE, '1'); } catch(_) {} });
 app.on('browser-window-blur',  () => { try { fs.writeFileSync(FOCUS_FILE, '0'); } catch(_) {} });
 

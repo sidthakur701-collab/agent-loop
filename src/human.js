@@ -20,7 +20,7 @@ function isSilkFocused() {
   const now = Date.now();
   if (now - _focusCache.at < 200) return _focusCache.focused;
   try {
-    const val = require('fs').readFileSync('/tmp/silk_focused', 'utf8').trim();
+    const val = require('fs').readFileSync(require('path').join(require('os').tmpdir(), 'silk_focused'), 'utf8').trim();
     _focusCache = { focused: val === '1', at: now };
   } catch (_) { _focusCache = { focused: false, at: now }; }
   return _focusCache.focused;
