@@ -430,12 +430,42 @@ const PLATFORM_URLS = {
 async function handleCommand(cmd) {
   const { platform = "linkedin", action, payload = {} } = cmd;
 
-  // queue_file is main-process only — stores file data for preload to consume on file input click
+  // ── Commands that don't need a browser window — checked FIRST ────
+  // (these must not call createWindow or they'll open/focus LinkedIn unexpectedly)
+
   if (action === "queue_file") {
     queuedFile = payload;
     return { queued: true, filename: payload.filename };
   }
 
+  if (action === "show_hud") {
+    openHUD();
+    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.show();
+    return { ok: true };
+  }
+
+  if (action === "hud_update") {
+    if (!hudWindow || hudWindow.isDestroyed()) {
+      openHUD();
+      hudWindow.webContents.once('did-finish-load', () => hudSend(payload));
+    } else {
+      hudSend(payload);
+    }
+    return { ok: true };
+  }
+
+  if (action === "loop_control") {
+    return { paused: loopControl.paused, stop: loopControl.stop };
+  }
+
+  if (action === "get_csrf") {
+    const ses = session.fromPartition('persist:linkedin');
+    const cookies = await ses.cookies.get({ url: 'https://www.linkedin.com' });
+    const jsession = cookies.find(c => c.name === 'JSESSIONID')?.value?.replace(/"/g, '') || '';
+    return { csrfToken: jsession };
+  }
+
+  // ── Commands below need a browser window ─────────────────────────
   const url = PLATFORM_URLS[platform];
   if (!url) throw new Error(`Unknown platform: ${platform}`);
 
@@ -503,37 +533,6 @@ async function handleCommand(cmd) {
     return { cursor, bounds };
   }
 
-  // show_hud — open/show the HUD manually
-  if (action === "show_hud") {
-    openHUD();
-    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.show();
-    return { ok: true };
-  }
-
-  // hud_update — post-loop sends status; opens HUD on first call
-  if (action === "hud_update") {
-    if (!hudWindow || hudWindow.isDestroyed()) {
-      openHUD();
-      // Queue the update until the window finishes loading
-      hudWindow.webContents.once('did-finish-load', () => hudSend(payload));
-    } else {
-      hudSend(payload);
-    }
-    return { ok: true };
-  }
-
-  // loop_control — post-loop polls for pause/stop signals from HUD
-  if (action === "loop_control") {
-    return { paused: loopControl.paused, stop: loopControl.stop };
-  }
-
-  // get_csrf — reads JSESSIONID from persist:linkedin partition (HttpOnly, inaccessible to JS)
-  if (action === "get_csrf") {
-    const ses = session.fromPartition('persist:linkedin');
-    const cookies = await ses.cookies.get({ url: 'https://www.linkedin.com' });
-    const jsession = cookies.find(c => c.name === 'JSESSIONID')?.value?.replace(/"/g, '') || '';
-    return { csrfToken: jsession };
-  }
 
   // read_page — works on ANY platform, returns visible interactive elements
   // Used by Claude to understand new/custom platforms before writing automation
