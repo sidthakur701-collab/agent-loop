@@ -7,7 +7,8 @@ const buildMenu = require('./src/menu');
 
 // ── Silk branding ─────────────────────────────────────────────────
 app.setName('Silk');
-nativeTheme.themeSource = 'dark'; // keep native macOS tab bar dark at all times
+if (process.platform === 'win32') app.setAppUserModelId('com.tablon.silk'); // Windows taskbar name
+nativeTheme.themeSource = 'dark';
 
 // File queue — CLI sets this before clicking Add media
 let queuedFile = null;
@@ -732,6 +733,7 @@ function openHUD() {
   const { height: screenH } = electronScreen.getPrimaryDisplay().workAreaSize;
 
   hudWindow = new BrowserWindow({
+    title: 'Silk',
     width: HUD_W, height: HUD_H,
     x: Math.round((width - HUD_W) / 2),
     y: screenH - HUD_H - 24,
@@ -774,6 +776,7 @@ function openHub() {
 
   const iconPath = path.join(__dirname, 'silk-dock-icon.png');
   hubWindow = new BrowserWindow({
+    title: 'Silk',
     width: 1440,
     height: 900,
     frame: false,
@@ -856,6 +859,7 @@ app.whenReady().then(() => {
 
   // ── Step 1: Splash screen (1.8s) ──────────────────────────────
   const splash = new BrowserWindow({
+    title: 'Silk',
     width: 1440,
     height: 900,
     frame: false,
