@@ -212,149 +212,141 @@
     let state = 'idle';
 
     function pad(n) { return String(Math.floor(Math.abs(n))).padStart(2, '0'); }
-    function fmt(s)  { return `${pad(s/60)}:${pad(s%60)}`; }
+    function fmt(s)  { return `${pad(s / 60)}:${pad(s % 60)}`; }
 
-    // Step sequence — what comes AFTER each step, with estimated seconds
     const NEXT_STEP = {
-      'Loading today\'s posts':  { next: 'Navigating to admin', secs: 8  },
-      'Navigating to admin...':  { next: 'Opening composer',    secs: 14 },
-      'Opening composer...':     { next: 'Uploading image',     secs: 10 },
-      'Uploading image...':      { next: 'Tagging person',      secs: 10 },
-      'Tagging in image...':     { next: 'Tag results',         secs: 6  },
-      'Waiting for tag results...':{ next: 'Typing caption',    secs: 22 },
-      'Typing caption...':       { next: 'Posting',             secs: 70 },
-      'Posting...':              { next: 'Verifying',           secs: 14 },
+      'Loading today\'s posts':    { next: 'Navigating',    secs: 8  },
+      'Navigating to admin...':    { next: 'Open composer', secs: 14 },
+      'Opening composer...':       { next: 'Upload image',  secs: 10 },
+      'Uploading image...':        { next: 'Tag person',    secs: 10 },
+      'Tagging in image...':       { next: 'Tag results',   secs: 6  },
+      'Waiting for tag results...':{ next: 'Type caption',  secs: 22 },
+      'Typing caption...':         { next: 'Posting',       secs: 70 },
+      'Posting...':                { next: 'Verifying',     secs: 14 },
     };
 
-    function startStepTimer(stepName) {
+    // ── Timer helpers ─────────────────────────────────────────────
+    function stopTimer() {
       clearInterval(timerInterval);
-      const info = NEXT_STEP[stepName];
-      if (info) {
-        let rem = info.secs;
-        document.getElementById('timer-label').textContent = info.next;
-        document.getElementById('timer').textContent = fmt(rem);
-        timerInterval = setInterval(() => {
-          rem = Math.max(0, rem - 1);
-          document.getElementById('timer').textContent = fmt(rem);
-          if (rem === 0) { clearInterval(timerInterval); document.getElementById('timer-label').textContent = '—'; }
-        }, 1000);
-      } else {
-        document.getElementById('timer-label').textContent = '—';
-        document.getElementById('timer').textContent = '--:--';
-      }
+      timerInterval = null;
     }
 
+    function setTimer(text, label) {
+      document.getElementById('timer').textContent       = text;
+      document.getElementById('timer-label').textContent = label || '—';
+    }
+
+    // Integer-decrement countdown — cannot drift upward
     function startCountdown(secs, label) {
-      clearInterval(timerInterval);
-      let rem = secs;
-      document.getElementById('timer-label').textContent = label || 'remaining';
-      document.getElementById('timer').textContent = fmt(rem);
+      stopTimer();
+      let rem = Math.max(0, Math.round(secs));
+      setTimer(fmt(rem), label || '—');
+      if (rem <= 0) return;
       timerInterval = setInterval(() => {
-        rem = Math.max(0, rem - 1);
-        document.getElementById('timer').textContent = fmt(rem);
-        if (rem === 0) {
-          clearInterval(timerInterval);
-          document.getElementById('timer-label').textContent = '—';
-          document.getElementById('timer').textContent = '--:--';
-        }
+        rem--;
+        if (rem <= 0) { stopTimer(); setTimer('--:--', '—'); }
+        else           setTimer(fmt(rem), label || '—');
       }, 1000);
     }
 
-    function setDot(s) {
-      const d = document.getElementById('dot');
-      d.className = 'dot ' + s;
-    }
-    function setTimerClass(s) {
-      const t = document.getElementById('timer');
-      t.className = 'timer' + (s !== 'live' ? ' ' + s : '');
+    function startStepTimer(step) {
+      const info = NEXT_STEP[step];
+      if (info) startCountdown(info.secs, info.next);
+      else      { stopTimer(); setTimer('--:--', '—'); }
     }
 
+    // ── State helpers ─────────────────────────────────────────────
+    function setDot(s)       { document.getElementById('dot').className = 'dot ' + s; }
+    function setTimerColor(s) {
+      document.getElementById('timer').className = 'timer' + (s === 'paused' ? ' paused' : s === 'idle' ? ' idle' : '');
+    }
+
+    function goLive() {
+      state = 'live';
+      setDot('live'); setTimerColor('live');
+      document.getElementById('btn-start').disabled = true;
+      document.getElementById('btn-pause').disabled = false;
+      document.getElementById('btn-stop').disabled  = false;
+    }
+
+    function setPauseIcon(isResume) {
+      const btn = document.getElementById('btn-pause');
+      btn.innerHTML = isResume
+        ? `<svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><path d="M0 0l9 5.5-9 5.5z"/></svg>`
+        : `<svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><rect x="0" y="0" width="3" height="11" rx="1"/><rect x="6" y="0" width="3" height="11" rx="1"/></svg>`;
+      btn.title = isResume ? 'Resume' : 'Pause';
+    }
+
+    // ── Event handler ─────────────────────────────────────────────
     window.hud.onUpdate((data) => {
       const { type, person, step, posted, total, countdown } = data;
 
-      if (posted !== undefined && total) {
-        document.getElementById('badge').textContent = `${posted} / ${total}`;
-        document.getElementById('progress').style.width = `${Math.round((posted/total)*100)}%`;
+      if (typeof posted === 'number' && typeof total === 'number' && total > 0) {
+        document.getElementById('badge').textContent    = `${posted} / ${total}`;
+        document.getElementById('progress').style.width = `${Math.round((posted / total) * 100)}%`;
       }
 
       if (type === 'start') {
-        state = 'live'; setDot('live'); setTimerClass('live');
-        document.getElementById('btn-start').disabled = true;
-        document.getElementById('btn-pause').disabled = false;
-        document.getElementById('btn-stop').disabled  = false;
+        goLive();
         document.getElementById('person').textContent = person || 'Starting...';
         document.getElementById('step').textContent   = step   || '—';
-        startElapsed();
+        stopTimer(); setTimer('--:--', '—');
       }
 
       if (type === 'step') {
-        if (state !== 'live') {
-          state = 'live'; setDot('live');
-          document.getElementById('btn-start').disabled = true;
-          document.getElementById('btn-pause').disabled = false;
-          document.getElementById('btn-stop').disabled  = false;
-        }
+        goLive();
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || '—';
-        setTimerClass('live');
         startStepTimer(step);
       }
 
-      // countdown — known-duration wait (e.g. tag search, between posts)
       if (type === 'countdown') {
+        goLive();
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || '—';
-        setTimerClass('live');
-        startCountdown(countdown, data.label || 'remaining');
+        startCountdown(countdown, data.label || '—');
       }
 
       if (type === 'pause_between') {
-        setDot('live');
-        document.getElementById('person').textContent = '—';
-        document.getElementById('step').textContent   = 'Waiting before next post';
-        setTimerClass('live');
+        goLive();
+        document.getElementById('person').textContent = person || '—';
+        document.getElementById('step').textContent   = step   || 'Waiting before next post';
         startCountdown(countdown || 30, 'next action');
       }
 
       if (type === 'paused') {
-        state = 'paused'; setDot('paused'); setTimerClass('paused');
-        clearInterval(timerInterval);
+        state = 'paused'; setDot('paused'); setTimerColor('paused');
+        stopTimer(); setTimer('--:--', 'paused');
         document.getElementById('step').textContent = 'Paused by you';
-        // swap pause icon to play
-        document.getElementById('btn-pause').innerHTML = `<svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><path d="M0 0l9 5.5-9 5.5z"/></svg>`;
-        document.getElementById('btn-pause').title = 'Resume';
+        setPauseIcon(true);
       }
 
       if (type === 'resumed') {
-        state = 'live'; setDot('live'); setTimerClass('live');
-        document.getElementById('btn-pause').innerHTML = `<svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><rect x="0" y="0" width="3" height="11" rx="1"/><rect x="6" y="0" width="3" height="11" rx="1"/></svg>`;
-        document.getElementById('btn-pause').title = 'Pause';
-        startElapsed();
+        goLive(); setPauseIcon(false);
+        stopTimer(); setTimer('--:--', '—');
       }
 
       if (type === 'cli_hint') {
         document.getElementById('person').textContent = 'Start via CLI only';
         document.getElementById('step').textContent   = 'node post-loop.js';
-        const p = document.getElementById('person');
-        p.style.color = '#fb923c';
+        document.getElementById('person').style.color = '#fb923c';
         setTimeout(() => {
-          p.style.color = '';
-          document.getElementById('person').textContent = 'Silk ready';
-          document.getElementById('step').textContent   = 'Waiting to start';
+          document.getElementById('person').style.color = '';
+          if (state === 'idle') {
+            document.getElementById('person').textContent = 'Silk ready';
+            document.getElementById('step').textContent   = 'Waiting to start';
+          }
         }, 4000);
-        return;
       }
 
       if (type === 'done' || type === 'stopped') {
-        state = 'idle'; setDot('idle'); setTimerClass('idle');
-        clearInterval(timerInterval);
-        document.getElementById('timer').textContent = '--:--';
-        document.getElementById('timer-label').textContent = 'elapsed';
-        document.getElementById('person').textContent = type === 'done' ? '✓ All done!' : 'Stopped';
-        document.getElementById('step').textContent   = `${posted || 0} posted today`;
-        document.getElementById('btn-start').disabled = false;
-        document.getElementById('btn-pause').disabled = true;
-        document.getElementById('btn-stop').disabled  = true;
+        state = 'idle'; setDot('idle'); setTimerColor('idle');
+        stopTimer(); setTimer('--:--', '—');
+        document.getElementById('person').textContent    = type === 'done' ? '✓ All done!' : 'Stopped';
+        document.getElementById('step').textContent      = `${posted || 0} posted today`;
+        document.getElementById('btn-start').disabled    = false;
+        document.getElementById('btn-pause').disabled    = true;
+        document.getElementById('btn-stop').disabled     = true;
         if (type === 'done') document.getElementById('progress').style.width = '100%';
       }
     });
