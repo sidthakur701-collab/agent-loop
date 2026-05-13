@@ -265,6 +265,15 @@ function getNextPerson(attempted = new Set()) {
 
 // ── Escape any open dialog/modal ──────────────────────────────────
 async function escapeOut(page) {
+  // Click "Dismiss" if LinkedIn is showing a post-share confirmation overlay
+  // (appears with ?share=true — blocks the composer from opening cleanly)
+  const dismissBtn = page.getByRole('button', { name: 'Dismiss' }).first();
+  if (await dismissBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
+    await human.clickLocatorPage(page, dismissBtn).catch(() => {});
+    await human.delay(600, 900);
+    log.info('[reset] Dismissed share confirmation');
+  }
+
   // First Escape — may open "Save draft / Discard?" dialog on open composer
   try { await page.keyboard.press('Escape'); await human.delay(800, 1200); } catch (_) {}
   // If "Discard" button appeared → click it (removes the draft, closes composer)
@@ -274,7 +283,6 @@ async function escapeOut(page) {
     await human.delay(800, 1200);
     log.info('[reset] Discarded open draft');
   } else {
-    // No discard dialog → second Escape for any other open modals
     try { await page.keyboard.press('Escape'); await human.delay(400, 700); } catch (_) {}
   }
 }
