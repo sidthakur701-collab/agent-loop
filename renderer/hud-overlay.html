@@ -234,16 +234,10 @@
         document.getElementById('timer-label').textContent = info.next;
         timerInterval = setInterval(() => {
           const rem = Math.max(0, Math.ceil((end - Date.now()) / 1000));
-          if (rem > 0) {
-            document.getElementById('timer').textContent = fmt(rem);
-          } else {
-            // Countdown expired — switch to elapsed so it never freezes at 00:00
+          document.getElementById('timer').textContent = fmt(rem);
+          if (rem === 0) {
             clearInterval(timerInterval);
-            const t0 = Date.now();
-            document.getElementById('timer-label').textContent = 'still running';
-            timerInterval = setInterval(() => {
-              document.getElementById('timer').textContent = fmt(Math.floor((Date.now()-t0)/1000));
-            }, 1000);
+            document.getElementById('timer-label').textContent = '—';
           }
         }, 500);
       } else {
