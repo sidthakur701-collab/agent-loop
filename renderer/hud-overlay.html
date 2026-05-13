@@ -230,48 +230,34 @@
       clearInterval(timerInterval);
       const info = NEXT_STEP[stepName];
       if (info) {
-        const end = Date.now() + info.secs * 1000;
+        let rem = info.secs;
         document.getElementById('timer-label').textContent = info.next;
+        document.getElementById('timer').textContent = fmt(rem);
         timerInterval = setInterval(() => {
-          const rem = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+          rem = Math.max(0, rem - 1);
           document.getElementById('timer').textContent = fmt(rem);
-          if (rem === 0) {
-            clearInterval(timerInterval);
-            document.getElementById('timer-label').textContent = '—';
-          }
-        }, 500);
-      } else {
-        // Unknown step — count up
-        const t0 = Date.now();
-        document.getElementById('timer-label').textContent = '—';
-        timerInterval = setInterval(() => {
-          document.getElementById('timer').textContent = fmt(Math.floor((Date.now()-t0)/1000));
+          if (rem === 0) { clearInterval(timerInterval); document.getElementById('timer-label').textContent = '—'; }
         }, 1000);
+      } else {
+        document.getElementById('timer-label').textContent = '—';
+        document.getElementById('timer').textContent = '--:--';
       }
-    }
-
-    function startElapsed(label) {
-      clearInterval(timerInterval);
-      const t0 = Date.now();
-      document.getElementById('timer-label').textContent = label || '—';
-      timerInterval = setInterval(() => {
-        document.getElementById('timer').textContent = fmt(Math.floor((Date.now()-t0)/1000));
-      }, 1000);
     }
 
     function startCountdown(secs, label) {
       clearInterval(timerInterval);
-      const end = Date.now() + secs * 1000;
+      let rem = secs;
       document.getElementById('timer-label').textContent = label || 'remaining';
+      document.getElementById('timer').textContent = fmt(rem);
       timerInterval = setInterval(() => {
-        const rem = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+        rem = Math.max(0, rem - 1);
         document.getElementById('timer').textContent = fmt(rem);
         if (rem === 0) {
           clearInterval(timerInterval);
           document.getElementById('timer-label').textContent = '—';
           document.getElementById('timer').textContent = '--:--';
         }
-      }, 500);
+      }, 1000);
     }
 
     function setDot(s) {
