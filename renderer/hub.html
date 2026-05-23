@@ -139,45 +139,49 @@
       to   { opacity: 1; transform: translateY(0); }
     }
 
-    /* ── Hero CTA: Start a new loop ─────────────────────────────── */
-    .cta {
-      display: flex; align-items: center; gap: 20px;
-      padding: 22px 24px;
-      background: linear-gradient(135deg, rgba(140,210,60,0.14), rgba(140,210,60,0.04));
-      border: 1px solid rgba(140,210,60,0.4);
+    /* ── Top instruction banner: how to build a new loop ────────── */
+    .build-hint {
+      display: flex; gap: 14px; align-items: flex-start;
+      padding: 14px 16px;
+      background: rgba(255,255,255,0.025);
+      border: 1px solid var(--border);
       border-radius: var(--radius);
-      cursor: pointer;
-      transition: all 180ms ease;
-      margin-bottom: 36px;
+      margin-bottom: 24px;
     }
-    .cta:hover {
-      background: linear-gradient(135deg, rgba(140,210,60,0.20), rgba(140,210,60,0.06));
-      border-color: rgba(140,210,60,0.65);
-      transform: translateY(-1px);
-    }
-    .cta-icon {
-      width: 44px; height: 44px;
-      background: rgba(140,210,60,0.24); color: var(--green);
-      border-radius: 50%;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 26px; font-weight: 300;
+    .build-hint-icon {
       flex-shrink: 0;
+      width: 28px; height: 28px; border-radius: 50%;
+      background: rgba(140,210,60,0.12); color: var(--green);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px;
     }
-    .cta-body { flex: 1; }
-    .cta-title {
-      font-size: 16px; font-weight: 600;
+    .build-hint-body { flex: 1; font-size: 12.5px; color: var(--text-muted); line-height: 1.55; }
+    .build-hint-body strong { color: var(--text); font-weight: 600; }
+    .build-hint-body code {
+      background: rgba(255,255,255,0.06);
+      padding: 1px 6px; border-radius: 4px;
+      font-family: 'SF Mono', Menlo, monospace;
+      font-size: 11.5px;
+      color: var(--green);
+    }
+
+    /* ── Loop search bar ────────────────────────────────────────── */
+    .loops-search {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 8px 12px;
+      font-size: 13px;
       color: var(--text);
-      margin-bottom: 3px;
+      font-family: inherit;
+      margin-bottom: 12px;
+      outline: none;
+      transition: border-color 150ms ease;
     }
-    .cta-desc {
-      font-size: 13px; color: var(--text-muted);
-      line-height: 1.45;
-    }
-    .cta-arrow {
-      color: var(--green); font-size: 20px; font-weight: 300;
-      transition: transform 180ms ease;
-    }
-    .cta:hover .cta-arrow { transform: translateX(4px); }
+    .loops-search:focus { border-color: var(--border-focus); }
+    .loops-search::placeholder { color: var(--text-dim); }
+    .loop-card.search-hidden { display: none; }
 
     /* ── "Your loops" section header ────────────────────────────── */
     .section-eyebrow {
@@ -532,19 +536,20 @@
     <div class="main">
       <div class="main-inner">
 
-        <div class="cta" onclick="openLoopWizard()">
-          <div class="cta-icon">+</div>
-          <div class="cta-body">
-            <div class="cta-title">Start a new loop</div>
-            <div class="cta-desc">Build a loop step-by-step — pick a site, define the path, choose actions, set the source. We'll guide you through it in 7 questions.</div>
+        <div class="build-hint">
+          <div class="build-hint-icon">＋</div>
+          <div class="build-hint-body">
+            <strong>Build a new loop with Claude.</strong> Open Claude CLI in this repo and describe what you want — e.g. <em>"add a loop that bulk-DMs my LinkedIn connections"</em>. Claude will create the folder under <code>loops/</code>, wire up the skills, and the loop appears here automatically on the next refresh.
           </div>
-          <div class="cta-arrow">→</div>
         </div>
 
         <div class="section-eyebrow">
           <span>Your loops</span>
           <span class="count" id="loops-count"></span>
         </div>
+
+        <input type="search" id="loops-search" class="loops-search"
+               placeholder="Search loops by name or description…" autocomplete="off" />
 
         <div id="loops-list" class="loops-list">
           <div class="loop-empty">Loading loops…</div>
@@ -834,6 +839,9 @@
 
         // Auto-save: wire each card's inputs so changes persist without a Save button.
         document.querySelectorAll('.loop-card').forEach(card => wireAutoSave(card));
+
+        // Re-apply the search filter so freshly-rendered cards inherit it.
+        if (typeof applyLoopsSearch === 'function') applyLoopsSearch();
       }
 
       // Patch state badge + run/stop button on every poll (no input clobber)
@@ -1318,6 +1326,29 @@
         sf.appendChild(s);
       }
     })();
+
+    // ── Loop search ──────────────────────────────────────────────
+    // Filters the rendered card list client-side. Re-applied after every
+    // loadLoops() so newly-spawned cards inherit the current filter.
+    const _loopsSearchInput = document.getElementById('loops-search');
+    function applyLoopsSearch() {
+      const q = (_loopsSearchInput.value || '').trim().toLowerCase();
+      let visible = 0, total = 0;
+      document.querySelectorAll('.loop-card').forEach(card => {
+        total++;
+        if (!q) { card.classList.remove('search-hidden'); visible++; return; }
+        const name = card.querySelector('.loop-name')?.textContent?.toLowerCase() || '';
+        const desc = card.querySelector('.loop-desc')?.textContent?.toLowerCase() || '';
+        const match = name.includes(q) || desc.includes(q);
+        card.classList.toggle('search-hidden', !match);
+        if (match) visible++;
+      });
+      const countEl = document.getElementById('loops-count');
+      if (countEl) countEl.textContent = q
+        ? `${visible} of ${total} matching "${q}"`
+        : `${total} installed`;
+    }
+    _loopsSearchInput.addEventListener('input', applyLoopsSearch);
 
     // Initial load + poll every 5s to reflect run state (no input clobber)
     loadLoops(true);
