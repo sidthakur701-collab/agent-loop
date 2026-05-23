@@ -1,0 +1,1189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Agent Loop — New Loop</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* ────────────────────────────────────────────────────────────────
+       Tablon design principles applied to agent-loop's dark+green palette.
+       Breathing room, deliberate hierarchy, motion with purpose.
+    ──────────────────────────────────────────────────────────────── */
+
+    :root {
+      --bg:           #060e07;
+      --bg-elev:      #0c1810;
+      --bg-card:      rgba(255,255,255,0.03);
+      --border:       rgba(255,255,255,0.08);
+      --border-focus: rgba(120,200,90,0.45);
+      --text:         rgba(255,255,255,0.92);
+      --text-muted:   rgba(255,255,255,0.55);
+      --text-dim:     rgba(255,255,255,0.32);
+      --green:        #8cd23c;
+      --green-dim:    rgba(140,210,60,0.12);
+      --green-strong: rgba(140,210,60,0.85);
+      --radius-sm:    8px;
+      --radius:       12px;
+      --radius-lg:    16px;
+      --gap-1:        8px;
+      --gap-2:        16px;
+      --gap-3:        24px;
+      --gap-4:        32px;
+      --gap-5:        48px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%; height: 100vh;
+      overflow: hidden;
+      font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ── Subtle ambient background — same vibe as hub ────────────── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background:
+        radial-gradient(ellipse 1200px 600px at 20% -10%, rgba(120,200,90,0.06), transparent 60%),
+        radial-gradient(ellipse 800px 400px at 90% 100%, rgba(60,140,90,0.05), transparent 60%);
+      pointer-events: none; z-index: 0;
+    }
+
+    .shell {
+      position: relative; z-index: 1;
+      display: flex; flex-direction: column;
+      height: 100vh;
+    }
+
+    /* ── Title bar — same hidden-inset macOS strip as hub ────────── */
+    .titlebar {
+      height: 36px; flex-shrink: 0;
+      -webkit-app-region: drag;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px 0 80px;
+      color: var(--text-dim);
+      font-size: 12px; font-weight: 500;
+      letter-spacing: 0.04em;
+    }
+    .titlebar-name {
+      display: flex; align-items: center; gap: 8px;
+      letter-spacing: 0.5px;
+    }
+    .titlebar-name img { width: 16px; height: 16px; }
+    .titlebar-exit {
+      -webkit-app-region: no-drag;
+      cursor: pointer;
+      padding: 4px 10px;
+      font-size: 11px; font-weight: 500;
+      color: var(--text-muted);
+      border-radius: var(--radius-sm);
+      transition: all 120ms ease;
+    }
+    .titlebar-exit:hover {
+      color: var(--text);
+      background: rgba(255,255,255,0.05);
+    }
+
+    /* ── Progress strip (the "tabs" you wanted) ──────────────────── */
+    .progress {
+      flex-shrink: 0;
+      padding: 0 var(--gap-5) var(--gap-3);
+    }
+    .progress-track {
+      display: flex; align-items: stretch;
+      gap: 4px;
+    }
+    .progress-step {
+      flex: 1;
+      display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+      padding: 12px 0;
+      cursor: pointer;
+      border-top: 2px solid var(--border);
+      opacity: 0.4;
+      transition: all 200ms ease;
+    }
+    .progress-step:hover { opacity: 0.7; }
+    .progress-step.active {
+      border-top-color: var(--green);
+      opacity: 1;
+    }
+    .progress-step.done {
+      border-top-color: var(--green-strong);
+      opacity: 0.7;
+    }
+    .progress-step.done:hover { opacity: 1; }
+    .progress-num {
+      font-size: 10px; font-weight: 600;
+      color: var(--text-dim);
+      letter-spacing: 0.1em;
+    }
+    .progress-step.active .progress-num,
+    .progress-step.done .progress-num   { color: var(--green); }
+    .progress-label {
+      font-size: 13px; font-weight: 500;
+      color: var(--text-muted);
+    }
+    .progress-step.active .progress-label {
+      color: var(--text); font-weight: 600;
+    }
+
+    /* ── Main content area ───────────────────────────────────────── */
+    .main {
+      flex: 1; overflow-y: auto;
+      padding: var(--gap-3) var(--gap-5) var(--gap-5);
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .main-inner {
+      width: 100%; max-width: 760px;
+      animation: fade-up 280ms ease forwards;
+    }
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Step header (the human-friendly question) ───────────────── */
+    .step-eyebrow {
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--green-strong);
+      margin-bottom: 12px;
+    }
+    .step-title {
+      font-size: 28px; font-weight: 600;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      margin-bottom: 8px;
+    }
+    .step-desc {
+      font-size: 14px; font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.55;
+      margin-bottom: var(--gap-4);
+    }
+
+    /* ── Card grid (sites, paths, presets) ───────────────────────── */
+    .pick-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: var(--gap-3);
+    }
+    .pick-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      cursor: pointer;
+      display: flex; flex-direction: column; gap: 8px;
+      transition: all 150ms ease;
+      position: relative;
+    }
+    .pick-card:hover {
+      border-color: var(--border-focus);
+      background: rgba(140,210,60,0.04);
+      transform: translateY(-1px);
+    }
+    .pick-card.selected {
+      border-color: var(--green);
+      background: var(--green-dim);
+    }
+    .pick-card.selected::after {
+      content: '✓';
+      position: absolute; top: 12px; right: 14px;
+      width: 18px; height: 18px;
+      background: var(--green);
+      color: var(--bg);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700;
+    }
+    .pick-card .icon {
+      width: 32px; height: 32px;
+      background: rgba(255,255,255,0.04);
+      border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+    .pick-card .title {
+      font-size: 14px; font-weight: 600;
+    }
+    .pick-card .desc {
+      font-size: 12px; font-weight: 400;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    /* ── List variant (skills/actions in order) ──────────────────── */
+    .pick-list {
+      display: flex; flex-direction: column; gap: 8px;
+      margin-bottom: var(--gap-3);
+    }
+    .pick-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 14px;
+      transition: all 150ms ease;
+    }
+    .pick-row:hover {
+      border-color: var(--border-focus);
+    }
+    .pick-row.selected {
+      border-color: var(--green);
+      background: var(--green-dim);
+    }
+    .pick-row-checkbox {
+      width: 18px; height: 18px;
+      border: 1.5px solid var(--text-dim);
+      border-radius: 4px;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      transition: all 120ms ease;
+    }
+    .pick-row.selected .pick-row-checkbox {
+      background: var(--green);
+      border-color: var(--green);
+      color: var(--bg);
+      font-size: 11px; font-weight: 700;
+    }
+    .pick-row.selected .pick-row-checkbox::after { content: '✓'; }
+    .pick-row-body { flex: 1; min-width: 0; }
+    .pick-row-name {
+      font-size: 14px; font-weight: 500;
+      margin-bottom: 2px;
+    }
+    .pick-row-desc {
+      font-size: 12px;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .pick-row-order {
+      width: 24px; height: 24px;
+      background: var(--green-dim);
+      color: var(--green);
+      border-radius: 50%;
+      display: none;
+      align-items: center; justify-content: center;
+      font-size: 11px; font-weight: 700;
+    }
+    .pick-row.selected .pick-row-order { display: flex; }
+
+    /* ── Text/number/select fields ───────────────────────────────── */
+    .field-grid {
+      display: grid; grid-template-columns: 1fr; gap: 14px;
+      margin-bottom: var(--gap-3);
+    }
+    .field-grid.two-col { grid-template-columns: 1fr 1fr; }
+    .field {
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .field-label {
+      font-size: 12px; font-weight: 500;
+      color: var(--text-muted);
+    }
+    .field-input, .field-select {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      transition: border-color 120ms ease;
+    }
+    .field-input:focus, .field-select:focus {
+      outline: none;
+      border-color: var(--green);
+    }
+    .field-input::placeholder { color: var(--text-dim); }
+    .field-hint {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* ── Footer (nav buttons) ────────────────────────────────────── */
+    .footer {
+      flex-shrink: 0;
+      padding: 16px var(--gap-5);
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 1px solid var(--border);
+      background: rgba(0,0,0,0.2);
+    }
+    .step-count {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+    .step-count strong { color: var(--text-muted); font-weight: 600; }
+    .nav-buttons { display: flex; gap: 10px; }
+    .btn {
+      padding: 10px 22px;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      font-size: 13px; font-weight: 500;
+      cursor: pointer;
+      transition: all 120ms ease;
+      border: 1px solid transparent;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text-muted);
+      border-color: var(--border);
+    }
+    .btn-ghost:hover {
+      color: var(--text);
+      border-color: rgba(255,255,255,0.18);
+    }
+    .btn-primary {
+      background: var(--green);
+      color: var(--bg);
+      font-weight: 600;
+    }
+    .btn-primary:hover { background: #9be04a; }
+    .btn-primary:disabled {
+      background: rgba(140,210,60,0.18);
+      color: var(--text-dim);
+      cursor: not-allowed;
+    }
+
+    /* ── Review pane (last step) ─────────────────────────────────── */
+    .review {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: var(--gap-3);
+    }
+    .review-row {
+      display: grid;
+      grid-template-columns: 140px 1fr;
+      gap: 16px;
+      padding: 10px 0;
+      border-bottom: 1px dashed var(--border);
+      font-size: 13px;
+    }
+    .review-row:last-child { border-bottom: 0; }
+    .review-key {
+      color: var(--text-muted);
+      font-weight: 500;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .review-val { color: var(--text); }
+    .review-val .chip {
+      display: inline-block;
+      padding: 2px 8px;
+      background: var(--green-dim);
+      color: var(--green);
+      border-radius: 10px;
+      font-size: 11px;
+      font-weight: 500;
+      margin-right: 4px;
+      margin-bottom: 4px;
+    }
+
+    /* ── Inline status (saved, error) ────────────────────────────── */
+    .status-banner {
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: var(--gap-3);
+      display: none;
+    }
+    .status-banner.show { display: block; }
+    .status-banner.success {
+      background: var(--green-dim);
+      color: var(--green);
+      border: 1px solid rgba(140,210,60,0.3);
+    }
+    .status-banner.error {
+      background: rgba(255,80,80,0.08);
+      color: rgba(255,140,140,0.9);
+      border: 1px solid rgba(255,80,80,0.2);
+    }
+
+    /* ── Empty-state for missing data ────────────────────────────── */
+    .empty {
+      padding: 32px 24px;
+      text-align: center;
+      background: var(--bg-card);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+    }
+    .empty-title {
+      font-size: 14px; font-weight: 600;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .empty-desc {
+      font-size: 12px; line-height: 1.5;
+    }
+
+    /* ── Scrollbar polish ────────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.06);
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }
+  </style>
+</head>
+<body>
+  <div class="shell">
+
+    <!-- ── Title bar ─────────────────────────────────────────────── -->
+    <div class="titlebar">
+      <div class="titlebar-name">
+        <img src="../loop-logo.png" alt="" />
+        Agent Loop · New Loop
+      </div>
+      <div class="titlebar-exit" onclick="exitWizard()">Cancel</div>
+    </div>
+
+    <!-- ── Progress strip ────────────────────────────────────────── -->
+    <div class="progress">
+      <div class="progress-track" id="progress-track"></div>
+    </div>
+
+    <!-- ── Step pane (rendered by JS) ────────────────────────────── -->
+    <div class="main">
+      <div class="main-inner" id="step-pane"></div>
+    </div>
+
+    <!-- ── Footer ────────────────────────────────────────────────── -->
+    <div class="footer">
+      <div class="step-count">
+        Step <strong id="step-now">1</strong> of <strong id="step-total">7</strong>
+      </div>
+      <div class="nav-buttons">
+        <button class="btn btn-ghost" id="btn-back" onclick="goBack()">← Back</button>
+        <button class="btn btn-primary" id="btn-next" onclick="goNext()">Next →</button>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // ── State ──────────────────────────────────────────────────────
+    const STEPS = [
+      { id: 'site',     label: 'Site',     desc: 'Which website' },
+      { id: 'usecase',  label: 'Use case', desc: 'What to do' },
+      { id: 'path',     label: 'Path',     desc: 'How to get there' },
+      { id: 'actions',  label: 'Actions',  desc: 'What to do at the target' },
+      { id: 'source',   label: 'Source',   desc: 'Where input files live' },
+      { id: 'settings', label: 'Settings', desc: 'Speed & limits' },
+      { id: 'review',   label: 'Review',   desc: 'Name + save' },
+    ];
+
+    const state = {
+      step: 0,
+      data: {
+        site:     '',
+        useCase:  '',   // task.name from memory, or '__blank__'
+        name:     '',   // loop name, set in Review (auto-derived in Use case step)
+        path:     '',
+        actions:  [],
+        source:   { folder: '', filePattern: '', newDate: '', eventIds: [], events: [], filter: '' },
+        settings: { speed: 'slow', limit: 10 },
+      },
+      cache: { skills: [], memories: [] },
+    };
+
+    const LOOP_API = 'http://127.0.0.1:3847';
+    async function api(path) {
+      try { const r = await fetch(LOOP_API + path); return await r.json(); }
+      catch (e) { return { ok: false, error: String(e) }; }
+    }
+
+    // ── Progress strip rendering ───────────────────────────────────
+    function renderProgress() {
+      const html = STEPS.map((s, i) => `
+        <div class="progress-step ${i === state.step ? 'active' : i < state.step ? 'done' : ''}"
+             onclick="jumpTo(${i})">
+          <div class="progress-num">${String(i + 1).padStart(2, '0')}</div>
+          <div class="progress-label">${s.label}</div>
+        </div>`).join('');
+      document.getElementById('progress-track').innerHTML = html;
+      document.getElementById('step-now').textContent   = state.step + 1;
+      document.getElementById('step-total').textContent = STEPS.length;
+      document.getElementById('btn-back').style.visibility = state.step === 0 ? 'hidden' : '';
+      document.getElementById('btn-next').textContent =
+        state.step === STEPS.length - 1 ? 'Save loop' :
+        state.step === STEPS.length - 2 ? 'Review →' :
+        'Next →';
+    }
+
+    // ── Step renderers ─────────────────────────────────────────────
+    const renderers = {
+      site:     renderSite,
+      usecase:  renderUseCase,
+      path:     renderPath,
+      actions:  renderActions,
+      source:   renderSource,
+      settings: renderSettings,
+      review:   renderReview,
+    };
+
+    async function renderStep() {
+      renderProgress();
+      const id = STEPS[state.step].id;
+      await renderers[id](document.getElementById('step-pane'));
+      validateNext();
+    }
+
+    // ── 1. SITE ────────────────────────────────────────────────────
+    async function renderSite(el) {
+      el.innerHTML = `
+        <div class="step-eyebrow">Step 01 · Site</div>
+        <div class="step-title">Which website are we working with?</div>
+        <div class="step-desc">Agent Loop only knows the sites it has memory for. New sites need a memory file in <code>site-memories/</code> before they can be picked.</div>
+        <div class="pick-grid" id="site-grid"><div class="empty"><div class="empty-title">Loading sites…</div></div></div>
+      `;
+
+      const res = await api('/memory/list');
+      const memories = res.ok ? res.memories : [];
+      // Cache so the next step can use it without refetching
+      state.cache.memories = memories;
+
+      const grid = document.getElementById('site-grid');
+      if (!memories.length) {
+        grid.innerHTML = `<div class="empty"><div class="empty-title">No sites yet</div><div class="empty-desc">Add a memory file at <code>site-memories/&lt;domain&gt;.memory.json</code> to enable a site.</div></div>`;
+        return;
+      }
+
+      grid.innerHTML = memories.map(m => `
+        <div class="pick-card ${state.data.site === m.domain ? 'selected' : ''}" data-site="${m.domain}">
+          <div class="title">${m.name}</div>
+          <div class="desc">${(m.description || '').slice(0, 110)}${(m.description || '').length > 110 ? '…' : ''}</div>
+        </div>`).join('');
+
+      grid.querySelectorAll('.pick-card').forEach(c => c.onclick = () => {
+        const newSite = c.dataset.site;
+        if (state.data.site !== newSite) {
+          // Reset downstream picks when site changes
+          state.data.useCase = '';
+          state.data.path = '';
+          state.data.actions = [];
+        }
+        state.data.site = newSite;
+        renderStep();
+      });
+    }
+
+    // ── 2. USE CASE ────────────────────────────────────────────────
+    async function renderUseCase(el) {
+      const mem = (state.cache.memories || []).find(m => m.domain === state.data.site);
+      const tasks = mem?.tasks || [];
+
+      el.innerHTML = `
+        <div class="step-eyebrow">Step 02 · Use case</div>
+        <div class="step-title">What do you want to do on ${mem?.name || state.data.site}?</div>
+        <div class="step-desc">Pick a ready-made use case, or start blank and build a custom one. Coming-soon items are listed but need their path + actions wired before they can run.</div>
+        <div class="pick-list" id="usecase-list"></div>
+      `;
+
+      // Only show ready use cases — stubs trap users at later steps.
+      // The full task list (including stubs) is still surfaced as a "Coming soon"
+      // summary at the bottom so users see the roadmap.
+      const readyTasks = tasks.filter(t => t.status === 'ready');
+      const stubTasks  = tasks.filter(t => t.status !== 'ready');
+
+      const items = readyTasks.map(t => ({
+        value:  t.name,
+        title:  t.label || t.name,
+        desc:   t.description || '',
+        status: t.status,
+      }));
+      // Always include blank as a fallback
+      items.push({
+        value:  '__blank__',
+        title:  'Blank — start from scratch',
+        desc:   'Build a custom flow. We will not pre-fill any path or actions; you choose everything yourself.',
+        status: 'ready',
+      });
+
+      const list = document.getElementById('usecase-list');
+      const stubFooter = stubTasks.length
+        ? `<div class="empty" style="margin-top:14px;padding:14px 18px;text-align:left">
+             <div class="empty-title" style="font-size:12px;color:rgba(255,180,80,0.85);margin-bottom:6px">Coming soon on ${mem?.name || state.data.site}</div>
+             <div class="empty-desc" style="font-size:11px;line-height:1.55">
+               ${stubTasks.map(t => `<div style="margin-top:4px"><strong style="color:rgba(255,255,255,0.7)">${t.label}</strong> — ${t.description}</div>`).join('')}
+             </div>
+           </div>`
+        : '';
+
+      list.innerHTML = items.map(it => `
+        <div class="pick-row ${state.data.useCase === it.value ? 'selected' : ''}" data-uc="${it.value}">
+          <div class="pick-row-checkbox"></div>
+          <div class="pick-row-body">
+            <div class="pick-row-name">${it.title}</div>
+            <div class="pick-row-desc">${it.desc}</div>
+          </div>
+        </div>`).join('') + stubFooter;
+
+      list.querySelectorAll('.pick-row').forEach(r => r.onclick = () => {
+        const uc = r.dataset.uc;
+        state.data.useCase = uc;
+        // Auto-derive a working name (editable in Review)
+        const sitePrefix = (state.data.site || '').split('.')[0];
+        if (uc === '__blank__') {
+          state.data.name = state.data.name || `${sitePrefix}-custom`;
+          state.data.path = '';
+          state.data.actions = [];
+        } else {
+          state.data.name = `${sitePrefix}-${uc}`;
+          state.data.path = uc;        // path = task name
+          // Pre-fill action chain based on the use case (only the ready ones have a known chain today)
+          if (uc === 'post-to-company-page') {
+            state.data.actions = ['linkedin-upload-image', 'linkedin-tag-person', 'linkedin-type-caption', 'linkedin-click-post'];
+          } else if (uc === 'change-event-date') {
+            // Listing scrape is a prefetch; per-event edit is the action.
+            state.data.actions = ['eventbrite-change-date'];
+            state.data.prefetchActions = ['eventbrite-list-events'];
+          } else {
+            state.data.actions = [];
+          }
+        }
+        renderStep();
+      });
+    }
+
+    // ── 3. PATH ────────────────────────────────────────────────────
+    async function renderPath(el) {
+      const mem = (state.cache.memories || []).find(m => m.domain === state.data.site);
+      const isBlank = state.data.useCase === '__blank__';
+
+      // For a pre-chosen use case, the path is already known (task.name). Confirm + advance.
+      el.innerHTML = `
+        <div class="step-eyebrow">Step 03 · Path</div>
+        <div class="step-title">${isBlank ? 'Teach a new path' : 'Path on ' + (mem?.name || state.data.site)}</div>
+        <div class="step-desc">${isBlank
+          ? 'A path is the sequence of clicks from the homepage to the workspace where actions happen. Live teaching is coming soon — for now picking Blank locks the wizard at this step.'
+          : 'Your use case has a known path. We will use it as-is. If LinkedIn changes its UI, the self-healing skill rewrites the selectors automatically.'}</div>
+        <div class="pick-list" id="path-list"></div>
+      `;
+
+      const list = document.getElementById('path-list');
+      const items = [];
+
+      if (!isBlank) {
+        const task = (mem?.tasks || []).find(t => t.name === state.data.useCase);
+        items.push({
+          value: state.data.useCase,
+          title: task?.label || state.data.useCase,
+          desc:  task?.status === 'ready'
+            ? 'Ready — path is defined in memory and can run today.'
+            : 'Coming soon — path is declared but not yet wired up. Saving will create a draft.',
+        });
+      }
+      items.push({
+        value: '__teach__',
+        title: 'Teach a new path (coming soon)',
+        desc:  'Open the site, click through the steps you want me to remember. Live recording not implemented yet.',
+      });
+
+      list.innerHTML = items.map(it => `
+        <div class="pick-row ${state.data.path === it.value ? 'selected' : ''}" data-path="${it.value}">
+          <div class="pick-row-checkbox"></div>
+          <div class="pick-row-body">
+            <div class="pick-row-name">${it.title}</div>
+            <div class="pick-row-desc">${it.desc}</div>
+          </div>
+        </div>`).join('');
+
+      list.querySelectorAll('.pick-row').forEach(r => r.onclick = () => {
+        state.data.path = r.dataset.path;
+        renderStep();
+      });
+    }
+
+    // ── 4. ACTIONS ─────────────────────────────────────────────────
+    async function renderActions(el) {
+      el.innerHTML = `
+        <div class="step-eyebrow">Step 04 · Actions</div>
+        <div class="step-title">Which actions should run, in order?</div>
+        <div class="step-desc">Tick the actions to include. The number on the right shows execution order. Tools (Voyager fetch, self-healing, human behaviour) are added automatically based on what actions you pick.</div>
+        <div class="pick-list" id="action-list"><div class="empty"><div class="empty-title">Loading actions…</div></div></div>
+      `;
+
+      const res = await api('/skills');
+      const skills = res.ok ? res.skills : [];
+      // For UI clarity, only show UI actions (filter out tools)
+      const TOOL_NAMES = new Set(['linkedin-fetch-profile', 'linkedin-rediscover-selector', 'human-mimicry']);
+      const filtered = skills.filter(s => !TOOL_NAMES.has(s.name) && s.name.startsWith(state.data.site.split('.')[0]));
+
+      const list = document.getElementById('action-list');
+      if (filtered.length === 0) {
+        list.innerHTML = `<div class="empty">
+          <div class="empty-title">No actions yet for this site</div>
+          <div class="empty-desc">No actions have been built for ${state.data.site} yet. Pick a different site, or add actions to <code>skills/</code> first.</div>
+        </div>`;
+        return;
+      }
+
+      list.innerHTML = filtered.map(s => {
+        const idx = state.data.actions.indexOf(s.name);
+        const selected = idx !== -1;
+        return `<div class="pick-row ${selected ? 'selected' : ''}" data-action="${s.name}">
+          <div class="pick-row-checkbox"></div>
+          <div class="pick-row-body">
+            <div class="pick-row-name">${prettifyName(s.name)}</div>
+            <div class="pick-row-desc">${s.description || ''}</div>
+          </div>
+          <div class="pick-row-order">${selected ? idx + 1 : ''}</div>
+        </div>`;
+      }).join('');
+
+      list.querySelectorAll('.pick-row').forEach(r => r.onclick = () => {
+        const name = r.dataset.action;
+        const idx = state.data.actions.indexOf(name);
+        if (idx === -1) state.data.actions.push(name);
+        else state.data.actions.splice(idx, 1);
+        renderStep();
+      });
+    }
+
+    // ── 5. SOURCE ──────────────────────────────────────────────────
+    function renderSource(el) {
+      if (state.data.useCase === 'change-event-date') {
+        return renderSourceEventbrite(el);
+      }
+      el.innerHTML = `
+        <div class="step-eyebrow">Step 05 · Source</div>
+        <div class="step-title">Where are the input files?</div>
+        <div class="step-desc">Each run reads files from this folder. Use <code>{TODAY}</code> to point to today's dated folder (auto-resolved at run time).</div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label">Source folder</label>
+            <div style="display:flex;gap:8px">
+              <input class="field-input" id="f-source-folder" style="flex:1"
+                placeholder="Pick a folder…"
+                value="${esc(state.data.source.folder)}" readonly />
+              <button class="btn btn-ghost" id="f-source-pick" style="padding:6px 14px;font-size:12px">Choose folder…</button>
+            </div>
+            <span class="field-hint">If your folder is dated (one folder per day), append <code>/{TODAY}/</code> manually after picking — that's a runtime token Agent Loop replaces with today's date.</span>
+          </div>
+        </div>
+      `;
+      const folderInput = el.querySelector('#f-source-folder');
+      const pickBtn     = el.querySelector('#f-source-pick');
+      folderInput.oninput = e => { state.data.source.folder = e.target.value; validateNext(); };
+      // Allow manual typing too (for advanced users adding {TODAY})
+      folderInput.removeAttribute('readonly');
+      pickBtn.onclick = async (e) => {
+        e.preventDefault();
+        const chosen = await window.wizardBridge?.chooseFolder?.();
+        if (chosen) {
+          state.data.source.folder = chosen;
+          folderInput.value = chosen;
+          validateNext();
+        }
+      };
+    }
+
+    // ── 5b. SOURCE for Eventbrite change-event-date ───────────────
+    async function renderSourceEventbrite(el) {
+      el.innerHTML = `
+        <div class="step-eyebrow">Step 05 · Source</div>
+        <div class="step-title">Pick events and the new date</div>
+        <div class="step-desc">Events are fetched from Eventbrite using your API token (stored in macOS Keychain). Filter by typing, then tick the events you want to reschedule.</div>
+
+        <div id="eb-cred-banner" class="status-banner"></div>
+
+        <div class="field-grid" style="margin-bottom:14px">
+          <div class="field">
+            <label class="field-label">New date</label>
+            <input class="field-input" id="f-eb-newdate"
+              placeholder="e.g. June 15 2026 6pm, 2026-06-15T18:00, 15/06/2026"
+              value="${esc(state.data.source.newDate)}" />
+            <span class="field-hint">Any natural-language or ISO format. Will be normalized and applied to every selected event.</span>
+          </div>
+        </div>
+
+        <div class="field-grid" style="margin-bottom:10px">
+          <div class="field">
+            <label class="field-label">Filter events by title</label>
+            <input class="field-input" id="f-eb-filter"
+              placeholder="e.g. United States, Join Community…"
+              value="${esc(state.data.source.filter || '')}" />
+            <span class="field-hint">Case-insensitive substring. Leave empty to see all events.</span>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:10px;align-items:center;margin:6px 0 14px;flex-wrap:wrap">
+          <button class="btn btn-ghost" id="f-eb-refresh" style="padding:6px 12px;font-size:12px">↻ Refresh from API</button>
+          <button class="btn btn-ghost" id="f-eb-checkall" style="padding:6px 12px;font-size:12px">Select all filtered</button>
+          <button class="btn btn-ghost" id="f-eb-clearall" style="padding:6px 12px;font-size:12px">Clear selection</button>
+          <span id="f-eb-count" style="color:var(--text-muted);font-size:12px"></span>
+        </div>
+
+        <div id="f-eb-list" class="pick-list" style="max-height:380px;overflow-y:auto"></div>
+      `;
+
+      const banner    = el.querySelector('#eb-cred-banner');
+      const dateInput = el.querySelector('#f-eb-newdate');
+      const filterInp = el.querySelector('#f-eb-filter');
+      const list      = el.querySelector('#f-eb-list');
+      const countEl   = el.querySelector('#f-eb-count');
+
+      dateInput.oninput  = e => { state.data.source.newDate = e.target.value; validateNext(); };
+      filterInp.oninput  = e => { state.data.source.filter  = e.target.value; renderEbList(); };
+      el.querySelector('#f-eb-refresh').onclick  = (e) => { e.preventDefault(); fetchEvents(true); };
+      el.querySelector('#f-eb-checkall').onclick = (e) => { e.preventDefault(); selectAllFiltered(); };
+      el.querySelector('#f-eb-clearall').onclick = (e) => { e.preventDefault(); state.data.source.eventIds = []; renderEbList(); validateNext(); };
+
+      // Render whatever we have cached; then refresh from API in background.
+      renderEbList();
+      await fetchEvents(false);
+
+      function renderEbList() {
+        const filter = (state.data.source.filter || '').trim().toLowerCase();
+        const all    = state.data.source.events || [];
+        const visible = filter
+          ? all.filter(ev => (ev.title || '').toLowerCase().includes(filter))
+          : all;
+        const chosen = new Set(state.data.source.eventIds || []);
+
+        if (!all.length) {
+          list.innerHTML = `<div class="empty" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">No events loaded yet.</div>`;
+        } else if (!visible.length) {
+          list.innerHTML = `<div class="empty" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">No events match the filter.</div>`;
+        } else {
+          list.innerHTML = visible.map(ev => {
+            const sel = chosen.has(ev.id) ? 'selected' : '';
+            const when = ev.startLocal
+              ? new Date(ev.startLocal).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+              : '(no start)';
+            return `
+              <div class="pick-row ${sel}" data-eid="${ev.id}">
+                <div class="pick-row-checkbox"></div>
+                <div class="pick-row-body">
+                  <div class="pick-row-name">${esc(ev.title)}</div>
+                  <div class="pick-row-desc">${esc(when)} · ${esc(ev.status || '')} · id ${ev.id}</div>
+                </div>
+              </div>`;
+          }).join('');
+          list.querySelectorAll('.pick-row').forEach(r => r.onclick = () => {
+            const id = r.dataset.eid;
+            const ids = state.data.source.eventIds = state.data.source.eventIds || [];
+            const i = ids.indexOf(id);
+            if (i === -1) ids.push(id); else ids.splice(i, 1);
+            renderEbList();
+            validateNext();
+          });
+        }
+
+        const selected = (state.data.source.eventIds || []).length;
+        const matching = visible.length;
+        countEl.textContent = `${selected} selected · ${matching} ${filter ? 'matching' : 'total'}`;
+      }
+
+      function selectAllFiltered() {
+        const filter = (state.data.source.filter || '').trim().toLowerCase();
+        const all    = state.data.source.events || [];
+        const visible = filter
+          ? all.filter(ev => (ev.title || '').toLowerCase().includes(filter))
+          : all;
+        const merged = new Set([...(state.data.source.eventIds || []), ...visible.map(e => e.id)]);
+        state.data.source.eventIds = [...merged];
+        renderEbList();
+        validateNext();
+      }
+
+      async function fetchEvents(forceShow) {
+        banner.className = 'status-banner';
+        try {
+          const meta = await (await fetch(LOOP_API + '/eventbrite/credentials/meta', { method: 'POST', headers: {'Content-Type':'application/json'}, body: '{}' })).json();
+          if (!meta.ok || !meta.result?.configured) {
+            banner.classList.add('show', 'error');
+            banner.innerHTML = `Eventbrite credentials not configured. Settings file: <code>~/Library/Application Support/Agent Loop/eventbrite.json</code>`;
+            return;
+          }
+          if (!meta.result.keychainEntryFound) {
+            banner.classList.add('show', 'error');
+            banner.innerHTML = `Keychain entry <code>${esc(meta.result.keychainService)}</code> not found. Open Keychain Access and add a generic password with that Name.`;
+            return;
+          }
+          if (forceShow) {
+            banner.classList.add('show');
+            banner.style.opacity = '0.7';
+            banner.textContent = 'Fetching events from Eventbrite…';
+          }
+          const r = await fetch(LOOP_API + '/eventbrite/events/list', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ futureOnly: true }) });
+          const j = await r.json();
+          if (!j.ok) throw new Error(j.error || 'List failed');
+          state.data.source.events = j.result || [];
+          renderEbList();
+          banner.className = 'status-banner show success';
+          banner.textContent = `Loaded ${state.data.source.events.length} future events from Eventbrite.`;
+          setTimeout(() => { if (banner.textContent.startsWith('Loaded')) banner.className = 'status-banner'; }, 4000);
+        } catch (e) {
+          banner.className = 'status-banner show error';
+          banner.textContent = '✗ ' + e.message;
+        }
+      }
+    }
+
+    // ── 6. SETTINGS ────────────────────────────────────────────────
+    function renderSettings(el) {
+      const speeds = [
+        { id: 'fast', label: 'Fast',  desc: '0 to 5 sec between items',     min: 0,     max: 5000 },
+        { id: 'mid',  label: 'Mid',   desc: '30 to 60 sec between items',   min: 30000, max: 60000 },
+        { id: 'slow', label: 'Slow',  desc: '120 to 180 sec between items', min: 120000, max: 180000 },
+      ];
+      el.innerHTML = `
+        <div class="step-eyebrow">Step 06 · Settings</div>
+        <div class="step-title">How fast and how many per run?</div>
+        <div class="step-desc">Speed controls the pause between items. Slow is recommended for accounts you care about — keeps things human-like.</div>
+
+        <div class="step-desc" style="margin:8px 0 12px;color:var(--text-muted);font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:0.08em">Speed</div>
+        <div class="pick-grid">
+          ${speeds.map(s => `
+            <div class="pick-card ${state.data.settings.speed === s.id ? 'selected' : ''}" data-speed="${s.id}">
+              <div class="title">${s.label}</div>
+              <div class="desc">${s.desc}</div>
+            </div>`).join('')}
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label">Items per run (max)</label>
+            <input type="number" class="field-input" id="f-limit" min="1" max="200"
+              value="${state.data.settings.limit}" />
+            <span class="field-hint">How many items to process before the loop stops itself. Daily quota.</span>
+          </div>
+        </div>
+      `;
+      el.querySelectorAll('.pick-card').forEach(c => c.onclick = () => {
+        state.data.settings.speed = c.dataset.speed; renderStep();
+      });
+      el.querySelector('#f-limit').oninput = e => { state.data.settings.limit = parseInt(e.target.value, 10) || 0; validateNext(); };
+    }
+
+    // ── 7. REVIEW ──────────────────────────────────────────────────
+    function renderReview(el) {
+      const d = state.data;
+      const mem = (state.cache.memories || []).find(m => m.domain === d.site);
+      const usecaseLabel = d.useCase === '__blank__'
+        ? 'Blank (custom)'
+        : (mem?.tasks || []).find(t => t.name === d.useCase)?.label || d.useCase || '—';
+
+      el.innerHTML = `
+        <div class="step-eyebrow">Step 07 · Review</div>
+        <div class="step-title">Name your loop and review</div>
+        <div class="step-desc">Last step — give this loop a name (we suggested one based on your choices), check the summary, then save.</div>
+
+        <div class="status-banner" id="save-status"></div>
+
+        <div class="field-grid" style="margin-bottom:20px">
+          <div class="field">
+            <label class="field-label">Loop name</label>
+            <input class="field-input" id="f-review-name" placeholder="e.g. linkedin-daily-spotlight"
+              value="${esc(d.name)}" />
+            <span class="field-hint">Lowercase, no spaces — used as folder + identifier. We pre-filled from your site + use case.</span>
+          </div>
+        </div>
+
+        <div class="review">
+          ${row('Site',     mem?.name || d.site || '—')}
+          ${row('Use case', usecaseLabel)}
+          ${row('Path',     d.path === '__teach__' ? 'Teach a new path (coming soon)' : (d.path || '—'))}
+          ${row('Actions',  d.actions.length
+            ? d.actions.map(a => `<span class="chip">${prettifyName(a)}</span>`).join('')
+            : '<em style="color:var(--text-dim)">none</em>')}
+          ${d.useCase === 'change-event-date'
+            ? row('New date', d.source.newDate || '<em style="color:var(--text-dim)">(missing)</em>') +
+              row('Events',   (d.source.eventIds || []).length + ' selected')
+            : row('Source',   d.source.folder || '<em style="color:var(--text-dim)">(missing)</em>')}
+          ${row('Speed',    d.settings.speed)}
+          ${row('Limit',    d.settings.limit + ' per run')}
+        </div>
+      `;
+      el.querySelector('#f-review-name').oninput = e => {
+        state.data.name = e.target.value;
+        validateNext();
+      };
+      function row(k, v) {
+        return `<div class="review-row"><div class="review-key">${k}</div><div class="review-val">${v}</div></div>`;
+      }
+    }
+
+    // ── Navigation ─────────────────────────────────────────────────
+    function goNext() {
+      if (state.step === STEPS.length - 1) {
+        return saveLoop();
+      }
+      if (state.step < STEPS.length - 1) state.step++;
+      renderStep();
+    }
+    function goBack() {
+      if (state.step > 0) state.step--;
+      renderStep();
+    }
+    function jumpTo(i) {
+      if (i <= state.step) { state.step = i; renderStep(); }
+    }
+
+    // ── Validation: enable Next only when current step has answers ─
+    function validateNext() {
+      const d = state.data;
+      const id = STEPS[state.step].id;
+      let valid = true;
+      if (id === 'site')     valid = !!d.site;
+      if (id === 'usecase')  valid = !!d.useCase;
+      if (id === 'path')     valid = !!d.path && d.path !== '__teach__';  // can't proceed if user picked the not-yet-implemented "teach" option
+      if (id === 'actions')  valid = d.actions.length > 0;
+      if (id === 'source') {
+        valid = d.useCase === 'change-event-date'
+          ? (!!(d.source.newDate || '').trim() && (d.source.eventIds || []).length > 0)
+          : !!d.source.folder.trim();
+      }
+      if (id === 'settings') valid = !!d.settings.speed && d.settings.limit > 0;
+      if (id === 'review')   valid = !!(d.name || '').trim();
+      document.getElementById('btn-next').disabled = !valid;
+    }
+
+    // ── Save ──
+    async function saveLoop() {
+      const status = document.getElementById('save-status');
+      status.className = 'status-banner';
+      try {
+        // change-event-date writes directly into the existing
+        // eventbrite-date-updater loop's config — no draft / promote needed.
+        if (state.data.useCase === 'change-event-date') {
+          const d = state.data;
+          const cfg = {
+            newDate:         d.source.newDate || '',
+            eventIds:        d.source.eventIds || [],
+            speed:           d.settings.speed || 'slow',
+            maxEventsPerRun: d.settings.limit ? String(d.settings.limit) : '',
+            dryRun:          'false',
+            skills:          ['eventbrite-change-date'],
+            prefetchSkills:  [],   // API path: no DOM scrape needed
+          };
+          const r = await fetch(LOOP_API + '/loop/config/save', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: 'eventbrite-date-updater', config: cfg }),
+          });
+          const j = await r.json();
+          if (!j.ok) throw new Error(j.error || 'Save failed');
+          status.classList.add('show', 'success');
+          status.innerHTML = `
+            <div style="font-weight:600;margin-bottom:6px">✓ eventbrite-date-updater configured</div>
+            <div style="font-size:12px;line-height:1.5;color:rgba(140,210,60,0.75)">
+              ${(cfg.eventIds || []).length} events selected · new date: <code>${esc(cfg.newDate)}</code>.
+              Open the Hub and hit Run to update them.
+            </div>
+            <div style="margin-top:10px"><button class="btn btn-primary" onclick="exitWizard()" style="padding:7px 16px">Done</button></div>`;
+          document.getElementById('btn-next').disabled = true;
+          return;
+        }
+
+        // Other use cases still go through the draft flow.
+        const r = await fetch(LOOP_API + '/loop/draft/save', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ manifest: state.data }),
+        });
+        const j = await r.json();
+        if (j.ok) {
+          status.classList.add('show', 'success');
+          status.innerHTML = `
+            <div style="font-weight:600;margin-bottom:6px">✓ Draft saved</div>
+            <div style="font-size:12px;line-height:1.5;color:rgba(140,210,60,0.75)">
+              Your loop will now appear under <strong>Drafts</strong> on the home page.
+              Drafts are not yet runnable — turning the manifest into an executable loop
+              (generating <code>loops/${state.data.name}/index.js</code>) is the
+              next engineering piece. For now this just records what you want to build.
+            </div>
+            <div style="margin-top:10px"><button class="btn btn-primary" onclick="exitWizard()" style="padding:7px 16px">Done</button></div>`;
+          document.getElementById('btn-next').disabled = true;
+        } else throw new Error(j.error || 'Save failed');
+      } catch (e) {
+        status.classList.add('show', 'error');
+        status.textContent = '✗ ' + e.message;
+      }
+    }
+
+    function exitWizard() {
+      if (window.wizardBridge?.close) window.wizardBridge.close();
+      else window.close();
+    }
+
+    // ── Utils ──────────────────────────────────────────────────────
+    function esc(s) { return String(s || '').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+    function prettifyName(s) {
+      return s.replace(/^linkedin-/, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    }
+
+    // ── Edit mode: pre-fill from existing loop config ─────────────
+    async function maybeLoadEditTarget() {
+      const params = new URLSearchParams(location.search);
+      const editName = params.get('edit');
+      if (!editName) return;
+
+      try {
+        const [listRes, cfgRes] = await Promise.all([
+          api('/loop/list'),
+          fetch(LOOP_API + '/loop/config/read', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name: editName }),
+          }).then(r => r.json()),
+        ]);
+        const loop = (listRes.loops || []).find(l => l.name === editName);
+        if (!loop) return;
+        const cfg = cfgRes.result || {};
+
+        // Map existing loop config → wizard state.
+        // Auto-suffix the name so the cloned loop doesn't collide on promote.
+        // If "<name>-copy" exists, try "<name>-copy-2", "-3", ... — user can still edit in Review.
+        const takenNames = new Set((listRes.loops || []).map(l => l.name));
+        let candidate = loop.name + '-copy';
+        let n = 2;
+        while (takenNames.has(candidate)) { candidate = `${loop.name}-copy-${n++}`; }
+        state.data.name = candidate;
+        state.data.site = loop.requirements?.platform || 'linkedin.com';
+        state.data.useCase = loop.requirements?.task || '__blank__';
+        state.data.path = loop.requirements?.task || '';
+        state.data.actions = Array.isArray(cfg.skills) ? [...cfg.skills] : [];
+        state.data.source.folder = cfg.sourceFolder || '';
+        state.data.settings.speed = cfg.speed || 'slow';
+        // Limit: no equivalent in legacy config — default to 10
+        state.data.settings.limit = 10;
+
+        // Show a banner at top of intent step indicating edit mode
+        state.editMode = editName;
+      } catch (_) {
+        // Silently fall back to blank wizard
+      }
+    }
+
+    // Wrap the Site renderer to surface the clone-mode banner at step 1
+    const _origRenderSite = renderers.site;
+    renderers.site = async function(el) {
+      await _origRenderSite(el);
+      if (state.editMode) {
+        const banner = document.createElement('div');
+        banner.style.cssText = 'background:rgba(140,210,60,0.10);border:1px solid rgba(140,210,60,0.32);border-radius:8px;padding:10px 14px;margin-bottom:20px;font-size:12px;color:#8cd23c;line-height:1.5';
+        banner.innerHTML = `◐ <strong>Cloning <code>${state.editMode}</code></strong> — fields pre-filled from its current config. Change anything you want, then save → promote to create a new runnable loop. <strong>The original keeps running, unchanged.</strong>`;
+        el.insertBefore(banner, el.firstChild);
+      }
+    };
+
+    // ── Boot ──────────────────────────────────────────────────────
+    maybeLoadEditTarget().then(renderStep);
+  </script>
+</body>
+</html>

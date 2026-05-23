@@ -1,5 +1,5 @@
 // Human simulation layer — every interaction indistinguishable from a real user
-// Automation runs via CDP inside Silk's BrowserView — no OS cursor movement needed.
+// Automation runs via CDP inside Loop's BrowserView — no OS cursor movement needed.
 
 // ── Delays ────────────────────────────────────────────────────────
 
@@ -176,7 +176,7 @@ async function idleDriftPage(page, durationMs) {
 
 let _pageX = 600, _pageY = 400; // tracked cursor position for page-based calls
 
-// Bezier mouse move — visible in Silk when focused, invisible when user is in another app
+// Bezier mouse move — visible in Loop when focused, invisible when user is in another app
 async function moveMousePage(page, fromX, fromY, toX, toY) {
   const steps = 8 + Math.floor(Math.random() * 8);
   const midX  = (fromX + toX) / 2 + (Math.random() - 0.5) * 60;

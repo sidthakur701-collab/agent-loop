@@ -1,0 +1,6 @@
+{
+  "name": "linkedin-discard-post",
+  "description": "Cleanup skill — closes any open LinkedIn composer / discards any in-progress draft so the next attempt starts clean",
+  "version": "1.0.0",
+  "main": "index.js"
+}

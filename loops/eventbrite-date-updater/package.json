@@ -1,0 +1,6 @@
+{
+  "name": "eventbrite-date-updater",
+  "description": "Bulk-update Eventbrite event dates via API — pick events from a live list, set a new datetime, run.",
+  "version": "1.0.0",
+  "main": "index.js"
+}

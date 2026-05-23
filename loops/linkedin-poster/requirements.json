@@ -1,0 +1,69 @@
+{
+  "platform": "linkedin.com",
+  "task":     "post-to-company-page",
+  "inputs": [
+    {
+      "key":      "companyId",
+      "label":    "LinkedIn Company",
+      "type":     "text",
+      "hint":     "Paste anything — ID, slug, or URL",
+      "required": true
+    },
+    {
+      "key":      "sourceFolder",
+      "label":    "Source folder",
+      "type":     "path",
+      "hint":     "Folder of NAME.txt + NAME.jpg. Use {TODAY} for daily.",
+      "required": true
+    },
+    {
+      "key":      "speed",
+      "label":    "Posting speed",
+      "type":     "select",
+      "required": true,
+      "default":  "slow",
+      "options": [
+        { "value": "fast", "label": "Fast — 0 to 5 sec",       "pauseMin": 0,     "pauseMax": 5000  },
+        { "value": "mid",  "label": "Mid — 30 to 60 sec",      "pauseMin": 30000, "pauseMax": 60000 },
+        { "value": "slow", "label": "Slow — 120 to 180 sec",   "pauseMin": 120000, "pauseMax": 180000 }
+      ]
+    },
+    {
+      "key":      "checkpoint",
+      "label":    "What to post",
+      "type":     "select",
+      "required": true,
+      "default":  "3",
+      "options": [
+        {
+          "value": "1", "label": "Photo only",
+          "skills": ["linkedin-upload-image", "linkedin-click-post"],
+          "hasImage": true, "hasCaption": false, "hasTag": false
+        },
+        {
+          "value": "2", "label": "Photo + caption",
+          "skills": ["linkedin-upload-image", "linkedin-type-caption", "linkedin-click-post"],
+          "hasImage": true, "hasCaption": true, "hasTag": false
+        },
+        {
+          "value": "3", "label": "Photo + caption + tag person",
+          "prefetchSkills": ["linkedin-fetch-profile"],
+          "skills": ["linkedin-upload-image", "linkedin-tag-person", "linkedin-type-caption", "linkedin-click-post"],
+          "hasImage": true, "hasCaption": true, "hasTag": true
+        },
+        {
+          "value": "4", "label": "Caption only (text post)",
+          "skills": ["linkedin-type-caption", "linkedin-click-post"],
+          "hasImage": false, "hasCaption": true, "hasTag": false
+        }
+      ]
+    },
+    {
+      "key":      "maxPostsPerRun",
+      "label":    "Stop after N posts (per run)",
+      "type":     "text",
+      "hint":     "Number — loop stops itself after this many successful posts. Leave empty for no cap.",
+      "required": false
+    }
+  ]
+}

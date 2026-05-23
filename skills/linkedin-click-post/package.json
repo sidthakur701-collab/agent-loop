@@ -1,0 +1,6 @@
+{
+  "name": "linkedin-click-post",
+  "description": "Click Post button, verify publish via dialog-closed / share-url / toast",
+  "version": "1.0.0",
+  "main": "index.js"
+}

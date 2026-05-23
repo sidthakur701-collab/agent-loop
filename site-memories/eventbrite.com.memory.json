@@ -1,0 +1,56 @@
+{
+  "domain": "eventbrite.com",
+  "name": "Eventbrite",
+  "version": 2,
+  "description": "Eventbrite is an event management + ticketing platform. Organizers create events, set ticket types and prices, manage attendees, and message ticket holders. Attendees browse events by category/location/date and RSVP or buy tickets. Requires login. Common automation use cases: bulk event creation from a spreadsheet, attendee messaging, registering for events programmatically, monitoring event signups, rescheduling event dates in bulk.",
+  "createdAt": "2026-05-21T00:00:00.000Z",
+  "lastUpdated": "2026-05-22T00:00:00.000Z",
+  "lastVerified": null,
+  "tiny": {
+    "tasks": [
+      {
+        "name": "change-event-date",
+        "label": "Change event date (bulk)",
+        "description": "Read all events on the organizer admin page, filter by title substring (e.g. \"United States\", \"Join Community\"), and change each match to a new date. Date input is normalized from any natural-language format.",
+        "status": "ready",
+        "path": [
+          {
+            "level": 1,
+            "type": "homepage",
+            "name": "Eventbrite organizer events",
+            "url": "https://www.eventbrite.com/organizations/events/",
+            "note": "User's My Events / organizer admin listing. The per-event editing is driven by the loop directly using event IDs scraped from this page."
+          }
+        ]
+      },
+      {
+        "name": "create-event",
+        "label": "Create a new event",
+        "description": "Fill out event title, description, dates, location, and ticket info from a source folder — one event per row.",
+        "status": "stub",
+        "path": []
+      },
+      {
+        "name": "register-to-event",
+        "label": "Register / RSVP to events",
+        "description": "Bulk-register for a list of event URLs (free tickets only — paid requires manual payment).",
+        "status": "stub",
+        "path": []
+      },
+      {
+        "name": "message-attendees",
+        "label": "Message attendees",
+        "description": "Send a post-event follow-up email to attendees of one of your past events.",
+        "status": "stub",
+        "path": []
+      },
+      {
+        "name": "track-event-signups",
+        "label": "Track event signups",
+        "description": "Monitor one or more events for new registrations, log them with timestamps.",
+        "status": "stub",
+        "path": []
+      }
+    ]
+  }
+}

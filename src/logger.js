@@ -1,4 +1,4 @@
-// src/logger.js — structured daily-rotating logger for Tablon Silk
+// src/logger.js — structured daily-rotating logger for Tablon Loop
 // Pure Node.js — no Electron imports. Safe to require from any script or main process.
 'use strict';
 

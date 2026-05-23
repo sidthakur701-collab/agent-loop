@@ -1,0 +1,6 @@
+{
+  "name": "linkedin-rediscover-selector",
+  "description": "Self-healing: when a path step fails repeatedly, try alternative elements with the same text until one produces the expected post-click state; persists the winner to site-memory.",
+  "version": "1.0.0",
+  "main": "index.js"
+}

@@ -1,0 +1,20 @@
+{
+  "_comment": "Copy this file to linkedin-poster.config.json and fill in your values. The Hub UI also writes this file when you Save settings there.",
+  "companyId":       "REPLACE_WITH_LINKEDIN_COMPANY_ID",
+  "companyPageUrl":  "https://www.linkedin.com/company/REPLACE_WITH_LINKEDIN_COMPANY_ID/admin/page-posts/published/",
+  "sourceFolder":    "/path/to/your/linkedin-posts/{TODAY}/",
+  "speed":           "slow",
+  "checkpoint":      "3",
+  "checkpointLabel": "Photo + caption + tag person",
+  "maxPostsPerRun":  "50",
+  "skills": [
+    "linkedin-upload-image",
+    "linkedin-tag-person",
+    "linkedin-type-caption",
+    "linkedin-click-post"
+  ],
+  "hasImage":   true,
+  "hasCaption": true,
+  "hasTag":     true,
+  "logFile":    "./posted-log.json"
+}

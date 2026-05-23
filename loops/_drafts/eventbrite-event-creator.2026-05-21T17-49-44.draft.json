@@ -1,0 +1,17 @@
+{
+  "savedAt": "2026-05-21T17:49:44.587Z",
+  "manifest": {
+    "name": "eventbrite-event-creator",
+    "site": "eventbrite.com",
+    "useCase": "create-event",
+    "path": "create-event",
+    "actions": [],
+    "source": {
+      "folder": "~/events/{TODAY}"
+    },
+    "settings": {
+      "speed": "slow",
+      "limit": 5
+    }
+  }
+}

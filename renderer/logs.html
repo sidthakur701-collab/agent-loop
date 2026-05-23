@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Silk — Logs</title>
+  <title>Agent Loop — Logs</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap');
 
@@ -160,7 +160,7 @@
 <body>
   <div class="shell">
     <header>
-      <span class="title">Silk Logs</span>
+      <span class="title">Agent Loop Logs</span>
       <button class="clear-btn" id="clearBtn">Clear view</button>
     </header>
 
@@ -249,7 +249,7 @@
       if (cleared) return;
 
       try {
-        const content = await window.silkLogs.getLogs(currentTab);
+        const content = await window.loopLogs.getLogs(currentTab);
 
         if (content === lastContent) return; // no change
         lastContent = content;

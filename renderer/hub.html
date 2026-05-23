@@ -2,532 +2,1339 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Silk — Hub</title>
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600&display=swap" rel="stylesheet">
+  <title>Agent Loop — Panel</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@100;200;300;400;500;600;700&display=swap" rel="stylesheet">
   <style>
+    /* ────────────────────────────────────────────────────────────
+       Agent Loop home — one screen, one job: pick a loop or build one.
+       Tablon principles in dark + green palette.
+    ──────────────────────────────────────────────────────────── */
+
+    :root {
+      --bg:           #060e07;
+      --bg-elev:      #0c1810;
+      --bg-card:      rgba(255,255,255,0.03);
+      --border:       rgba(255,255,255,0.08);
+      --border-focus: rgba(120,200,90,0.45);
+      --text:         rgba(255,255,255,0.92);
+      --text-muted:   rgba(255,255,255,0.55);
+      --text-dim:     rgba(255,255,255,0.32);
+      --green:        #8cd23c;
+      --green-dim:    rgba(140,210,60,0.12);
+      --green-strong: rgba(140,210,60,0.85);
+      --red:          #ff6b6b;
+      --radius-sm:    8px;
+      --radius:       12px;
+      --radius-lg:    16px;
+    }
+
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
-    body {
-      background: #080d05;
-      width: 100vw; height: 100vh;
-      display: flex; flex-direction: column;
-      font-family: 'Poppins', -apple-system, sans-serif;
+    html, body {
+      width: 100%; height: 100vh;
       overflow: hidden;
-      user-select: none;
-      color: #fff;
+      font-family: 'Poppins', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      -webkit-font-smoothing: antialiased;
     }
 
-    /* ── Background — matches splash exactly ── */
-    .bg-layer {
-      position: fixed; inset: 0; pointer-events: none; z-index: 0;
-      background: radial-gradient(ellipse 70% 60% at 50% 48%, rgba(80,150,30,0.07) 0%, transparent 70%);
-      animation: glowPulse 5s ease-in-out infinite;
+    /* ══════════════════════════════════════════
+       SOLAR SYSTEM BACKGROUND (ported from loop-agent)
+    ══════════════════════════════════════════ */
+    .home-bg {
+      position: fixed; inset: 0; z-index: 0;
+      pointer-events: none; overflow: hidden;
     }
-    @keyframes glowPulse {
-      0%,100% { opacity: 0.8; }
-      50%      { opacity: 1.2; }
+    .star-field { position: absolute; inset: 0; }
+    @keyframes twinkle {
+      0%,100% { opacity: 0.5; }
+      50%     { opacity: 0.07; }
     }
-
-    /* Floating particles */
-    .particles { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
-    .particle {
-      position: absolute;
-      width: 2px; height: 2px;
+    .ss-sun {
+      position: absolute; top: 50%; left: 50%;
+      width: 22px; height: 22px; border-radius: 50%;
+      margin: -11px 0 0 -11px;
+      background: radial-gradient(circle at 36% 34%, #fffbeb 0%, #fde68a 22%, #f59e0b 55%, #b45309 100%);
+      box-shadow:
+        0 0 0 5px rgba(251,191,36,0.07),
+        0 0 22px rgba(251,191,36,0.7),
+        0 0 55px rgba(245,158,11,0.38),
+        0 0 110px rgba(217,119,6,0.18);
+      animation: sunGlow 5s ease-in-out infinite;
+      z-index: 1;
+    }
+    @keyframes sunGlow {
+      0%,100% { box-shadow: 0 0 22px rgba(251,191,36,0.7), 0 0 55px rgba(245,158,11,0.38), 0 0 110px rgba(217,119,6,0.18); }
+      50%     { box-shadow: 0 0 32px rgba(251,191,36,0.85), 0 0 70px rgba(245,158,11,0.48), 0 0 140px rgba(217,119,6,0.24); }
+    }
+    .ss-orbit {
+      position: absolute; top: 50%; left: 50%;
+      width: calc(var(--r) * 2); height: calc(var(--r) * 2);
       border-radius: 50%;
-      background: rgba(100,180,40,0.4);
-      animation: float linear infinite;
+      border: 1px solid rgba(255,255,255,0.045);
+      margin: calc(var(--r) * -1) 0 0 calc(var(--r) * -1);
+      animation: ssOrbit var(--dur, 50s) linear infinite;
+      animation-delay: var(--d, 0s);
+    }
+    .ss-orbit.belt  { border: 1px dotted rgba(255,255,255,0.03); animation: none; }
+    .ss-orbit.outer { border-color: rgba(255,255,255,0.025); }
+    .ss-planet {
+      position: absolute; border-radius: 50%;
+      top: 0; left: 50%; transform: translate(-50%, -50%);
+    }
+    .mercury { width: 3px;  height: 3px;  background: #a3a3a3; box-shadow: 0 0 4px rgba(163,163,163,0.6); }
+    .venus   { width: 5px;  height: 5px;  background: #fde68a; box-shadow: 0 0 6px rgba(253,230,138,0.65); }
+    .earth   { width: 5px;  height: 5px;  background: #60a5fa; box-shadow: 0 0 8px rgba(96,165,250,0.8); }
+    .mars    { width: 4px;  height: 4px;  background: #f87171; box-shadow: 0 0 6px rgba(248,113,113,0.65); }
+    .jupiter { width: 13px; height: 13px;
+               background: radial-gradient(circle at 36% 34%, #fde3c0 0%, #f59e5a 45%, #c2713a 100%);
+               box-shadow: 0 0 12px rgba(245,158,90,0.55); }
+    .saturn  { width: 9px; height: 9px;
+               background: radial-gradient(circle at 36% 34%, #fef9c3 0%, #fde68a 50%, #ca8a04 100%);
+               box-shadow: 0 0 9px rgba(253,230,138,0.55); }
+    .saturn::before {
+      content: ''; position: absolute;
+      width: 22px; height: 6px;
+      border: 1.5px solid rgba(253,230,138,0.5);
+      border-radius: 50%;
+      top: 50%; left: 50%; transform: translate(-50%, -50%);
+    }
+    .uranus  { width: 7px; height: 7px; background: #67e8f9; box-shadow: 0 0 8px rgba(103,232,249,0.65); }
+    .neptune { width: 6px; height: 6px; background: #818cf8; box-shadow: 0 0 7px rgba(129,140,248,0.6); }
+    @keyframes ssOrbit { to { transform: rotate(360deg); } }
+
+    /* Existing content layer above the solar system */
+    .shell { position: relative; z-index: 1; }
+
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      z-index: 0;
+      background:
+        radial-gradient(ellipse 1200px 600px at 20% -10%, rgba(120,200,90,0.04), transparent 60%),
+        radial-gradient(ellipse 800px 400px at 90% 110%, rgba(60,140,90,0.03), transparent 60%);
+      pointer-events: none; z-index: 0;
     }
 
-    @keyframes float {
-      0%   { transform: translateY(100vh) scale(0); opacity: 0; }
-      10%  { opacity: 1; }
-      90%  { opacity: 0.3; }
-      100% { transform: translateY(-20px) scale(1); opacity: 0; }
-    }
-
-    /* ── Title bar (drag) — frameless so no traffic lights ── */
-    .titlebar {
-      -webkit-app-region: drag;
-      height: 52px;
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 24px;
-      flex-shrink: 0;
-      position: relative; z-index: 10;
-      border-bottom: 1px solid rgba(255,255,255,0.04);
-    }
-
-    .titlebar-left {
-      display: flex; align-items: center; gap: 10px;
-      -webkit-app-region: no-drag;
-    }
-    .titlebar-left img { width: 20px; height: 20px; object-fit: contain; }
-    .titlebar-name {
-      font-size: 11px; letter-spacing: 5px; font-weight: 200;
-      color: rgba(255,255,255,0.4); text-transform: uppercase; text-indent: 5px;
-    }
-
-    /* Custom close/minimise buttons (no traffic lights since frame:false) */
-    .win-controls {
-      display: flex; gap: 8px;
-      -webkit-app-region: no-drag;
-    }
-    .wc-btn {
-      width: 12px; height: 12px; border-radius: 50%; cursor: pointer;
-      border: none; outline: none; transition: opacity 0.2s;
-    }
-    .wc-close  { background: #ff5f57; }
-    .wc-min    { background: #febc2e; }
-    .wc-max    { background: #28c840; }
-    .wc-btn:hover { opacity: 0.75; }
-
-    /* ── Main content ── */
-    .content {
-      flex: 1;
-      display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      padding: 32px 60px 48px;
+    .shell {
       position: relative; z-index: 1;
-    }
-
-    .section-label {
-      font-size: 10px; letter-spacing: 3px;
-      color: rgba(255,255,255,0.18); text-transform: uppercase;
-      font-weight: 400; margin-bottom: 36px;
-      align-self: flex-start; width: 100%; max-width: 860px;
-      animation: fadeUp 0.6s ease 0.1s both;
-    }
-
-    /* ── Platform grid ── */
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 20px; width: 100%; max-width: 860px;
-    }
-
-    .card {
-      aspect-ratio: 1;
-      background: rgba(255,255,255,0.025);
-      border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 28px;
       display: flex; flex-direction: column;
-      align-items: center; justify-content: center;
-      gap: 14px; cursor: pointer;
-      transition: all 0.3s cubic-bezier(0.16,1,0.3,1);
-      position: relative; overflow: hidden;
+      height: 100vh;
     }
 
-    /* Shimmer on hover */
-    .card::before {
-      content: '';
-      position: absolute; inset: 0;
-      background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 60%);
-      opacity: 0; transition: opacity 0.3s;
-      border-radius: 28px;
+    /* ── Title bar (drag region + logo) ─────────────────────────── */
+    .titlebar {
+      height: 38px; flex-shrink: 0;
+      -webkit-app-region: drag;
+      display: flex; align-items: center;
+      padding: 0 20px 0 80px;
+      color: var(--text-dim);
+      font-size: 12px; font-weight: 500;
+      letter-spacing: 0.04em;
     }
-    .card:hover::before { opacity: 1; }
+    .titlebar-name {
+      display: flex; align-items: center; gap: 8px;
+      letter-spacing: 0.4px;
+    }
+    .titlebar-name img { width: 16px; height: 16px; }
 
-    .card:hover {
-      transform: translateY(-6px) scale(1.02);
-      border-color: rgba(255,255,255,0.14);
-      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    /* ── Main scroll area ───────────────────────────────────────── */
+    .main {
+      flex: 1; overflow-y: auto;
+      padding: 16px 56px 32px;
+      display: flex; flex-direction: column; align-items: center;
     }
-    .card:active { transform: scale(0.96); transition-duration: 0.1s; }
-
-    /* Connected dot */
-    .card.connected::after {
-      content: '';
-      position: absolute; top: 14px; right: 14px;
-      width: 8px; height: 8px; border-radius: 50%;
-      background: #4ade80;
-      box-shadow: 0 0 10px rgba(74,222,128,0.9);
-      animation: dotPulse 2s ease-in-out infinite;
+    .main-inner {
+      width: 100%; max-width: 760px;
+      animation: fade-up 280ms ease forwards;
     }
-    @keyframes dotPulse {
-      0%,100% { box-shadow: 0 0 6px rgba(74,222,128,0.7); }
-      50%      { box-shadow: 0 0 14px rgba(74,222,128,1); }
-    }
-
-    /* LinkedIn */
-    .card.linkedin {
-      border-color: rgba(10,102,194,0.2);
-      background: rgba(10,102,194,0.05);
-    }
-    .card.linkedin:hover {
-      border-color: rgba(10,102,194,0.5);
-      background: rgba(10,102,194,0.1);
-      box-shadow: 0 20px 60px rgba(10,102,194,0.2);
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
     }
 
-    .platform-icon {
-      width: 56px; height: 56px; border-radius: 16px;
+    /* ── Hero CTA: Start a new loop ─────────────────────────────── */
+    .cta {
+      display: flex; align-items: center; gap: 20px;
+      padding: 22px 24px;
+      background: linear-gradient(135deg, rgba(140,210,60,0.14), rgba(140,210,60,0.04));
+      border: 1px solid rgba(140,210,60,0.4);
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: all 180ms ease;
+      margin-bottom: 36px;
+    }
+    .cta:hover {
+      background: linear-gradient(135deg, rgba(140,210,60,0.20), rgba(140,210,60,0.06));
+      border-color: rgba(140,210,60,0.65);
+      transform: translateY(-1px);
+    }
+    .cta-icon {
+      width: 44px; height: 44px;
+      background: rgba(140,210,60,0.24); color: var(--green);
+      border-radius: 50%;
       display: flex; align-items: center; justify-content: center;
-      transition: transform 0.3s ease;
+      font-size: 26px; font-weight: 300;
+      flex-shrink: 0;
     }
-    .card:hover .platform-icon { transform: scale(1.08); }
+    .cta-body { flex: 1; }
+    .cta-title {
+      font-size: 16px; font-weight: 600;
+      color: var(--text);
+      margin-bottom: 3px;
+    }
+    .cta-desc {
+      font-size: 13px; color: var(--text-muted);
+      line-height: 1.45;
+    }
+    .cta-arrow {
+      color: var(--green); font-size: 20px; font-weight: 300;
+      transition: transform 180ms ease;
+    }
+    .cta:hover .cta-arrow { transform: translateX(4px); }
 
-    .platform-name { font-size: 12px; font-weight: 400; color: rgba(255,255,255,0.55); }
-    .platform-sub  { font-size: 10px; color: rgba(255,255,255,0.2); margin-top: -8px; }
-
-    /* Add card */
-    .add-card { border-style: dashed; border-color: rgba(255,255,255,0.08); }
-    .add-card:hover {
-      border-color: rgba(90,160,35,0.4);
-      background: rgba(90,160,35,0.04);
-      box-shadow: 0 20px 60px rgba(90,160,35,0.1);
+    /* ── "Your loops" section header ────────────────────────────── */
+    .section-eyebrow {
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      display: flex; align-items: center; justify-content: space-between;
     }
-    .add-circle {
-      width: 52px; height: 52px; border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.12);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 28px; color: rgba(255,255,255,0.2);
-      font-weight: 100; line-height: 1;
-      transition: all 0.3s;
-    }
-    .add-card:hover .add-circle {
-      border-color: rgba(90,160,35,0.5);
-      color: rgba(90,160,35,0.7);
-    }
-
-    .card.soon { opacity: 0.3; cursor: default; pointer-events: none; }
-
-    /* Custom platform cards */
-    .custom-delete {
-      position: absolute; top: 12px; right: 12px;
-      width: 20px; height: 20px; border-radius: 50%;
-      background: rgba(255,80,80,0.15); border: 1px solid rgba(255,80,80,0.25);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 14px; color: rgba(255,100,100,0.7); cursor: pointer;
-      opacity: 0; transition: opacity 0.2s;
-      line-height: 1;
-    }
-    .custom-card:hover .custom-delete { opacity: 1; }
-    .custom-delete:hover { background: rgba(255,80,80,0.35) !important; color: #fff !important; }
-
-    /* ── Add modal ── */
-    .modal-overlay {
-      position: fixed; inset: 0; z-index: 100;
-      background: rgba(0,0,0,0.7);
-      display: flex; align-items: center; justify-content: center;
-      backdrop-filter: blur(6px);
-      animation: fadeOverlay 0.15s ease both;
-    }
-    @keyframes fadeOverlay {
-      from { opacity: 0; }
-      to   { opacity: 1; }
+    .section-eyebrow .count {
+      color: var(--text-dim);
+      font-weight: 500;
     }
 
-    .modal-card {
-      background: rgba(14,20,8,0.95);
-      border: 1px solid rgba(255,255,255,0.1);
-      border-radius: 24px;
-      padding: 36px 40px 32px;
-      width: 420px;
-      box-shadow: 0 40px 80px rgba(0,0,0,0.6);
-      animation: modalUp 0.2s cubic-bezier(0.16,1,0.3,1) both;
+    /* ── Loop cards ─────────────────────────────────────────────── */
+    .loops-list {
+      display: flex; flex-direction: column; gap: 14px;
     }
-    @keyframes modalUp {
-      from { opacity:0; transform: translateY(16px) scale(0.97); }
-      to   { opacity:1; transform: translateY(0) scale(1); }
+    .loop-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      transition: border-color 150ms ease, background 150ms ease;
+      overflow: hidden;
     }
+    .loop-card:hover { border-color: rgba(255,255,255,0.14); }
 
-    .modal-title {
-      font-size: 13px; font-weight: 400; letter-spacing: 3px;
-      color: rgba(255,255,255,0.3); text-transform: uppercase;
-      margin-bottom: 28px;
+    /* ── Compact one-row header (always visible) ── */
+    .loop-row {
+      display: flex; align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      cursor: pointer;
     }
+    .loop-row:hover { background: rgba(255,255,255,0.015); }
+    .loop-row-body { flex: 1; min-width: 0; }
+    .loop-name {
+      font-size: 14px; font-weight: 600; color: var(--text);
+      margin-bottom: 2px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .loop-desc {
+      font-size: 12px; color: var(--text-muted); line-height: 1.4;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .loop-state {
+      flex-shrink: 0;
+      padding: 4px 10px;
+      border-radius: 10px;
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .loop-state.idle    { background: rgba(255,255,255,0.05); color: var(--text-muted); }
+    .loop-state.running { background: var(--green-dim); color: var(--green); }
+    .loop-state.draft   { background: rgba(255,180,80,0.10); color: rgba(255,200,120,0.85); }
 
-    .modal-field { margin-bottom: 16px; }
-    .modal-field label {
-      display: block; font-size: 10px; letter-spacing: 2px;
-      color: rgba(255,255,255,0.25); text-transform: uppercase;
-      margin-bottom: 8px;
+    /* ── Live progress strip (only visible while a loop runs) ── */
+    .live-strip {
+      display: none;
+      grid-template-columns: 1fr auto;
+      gap: 14px;
+      align-items: center;
+      padding: 10px 18px;
+      background: rgba(140,210,60,0.04);
+      border-top: 1px solid rgba(140,210,60,0.15);
+      font-size: 12px;
     }
-    .modal-field input {
-      width: 100%; padding: 12px 16px;
+    .loop-card.live .live-strip { display: grid; }
+    .live-step {
+      color: rgba(255,255,255,0.85);
+      display: flex; align-items: center; gap: 8px;
+      min-width: 0;
+    }
+    .live-step .step-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 8px rgba(140,210,60,0.8);
+      animation: pulse 1.2s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 0.55; transform: scale(1); }
+      50%      { opacity: 1;    transform: scale(1.25); }
+    }
+    .live-step .step-label { color: var(--green); font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; font-size: 11px; }
+    .live-step .step-subject { color: rgba(255,255,255,0.7); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .live-meta {
+      display: flex; gap: 12px;
+      font-size: 11px; color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+    .live-meta .count strong { color: var(--green); font-weight: 600; }
+    .live-meta .countdown    { color: rgba(255,200,80,0.95); font-weight: 600; }
+    /* Thin progress bar under the live strip — fills as the inter-post pause elapses */
+    .live-progress {
+      grid-column: 1 / -1;
+      height: 2px;
       background: rgba(255,255,255,0.04);
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 12px; outline: none;
-      font-family: 'Poppins', sans-serif;
-      font-size: 13px; font-weight: 300;
-      color: rgba(255,255,255,0.8);
-      transition: border-color 0.2s;
+      border-radius: 1px;
+      overflow: hidden;
+      margin-top: 6px;
     }
-    .modal-field input::placeholder { color: rgba(255,255,255,0.2); }
-    .modal-field input:focus { border-color: rgba(90,160,35,0.45); }
-    .modal-field input.error { border-color: rgba(255,80,80,0.5); }
+    .live-progress .fill {
+      height: 100%;
+      background: linear-gradient(90deg, rgba(140,210,60,0.4), rgba(255,200,80,0.85));
+      width: 0%;
+      transition: width 800ms linear;
+    }
 
-    .modal-actions {
-      display: flex; gap: 12px; margin-top: 28px;
+    /* ── Login badge (logged-in / logged-out per loop's site) ── */
+    .login-pill {
+      flex-shrink: 0;
+      padding: 3px 9px;
+      border-radius: 8px;
+      font-size: 10px; font-weight: 600;
+      letter-spacing: 0.04em;
+      display: inline-flex; align-items: center; gap: 5px;
+      cursor: default;
     }
-    .btn-cancel {
-      flex: 1; padding: 12px;
+    .login-pill.in {
+      background: rgba(140,210,60,0.08);
+      color: rgba(140,210,60,0.85);
+    }
+    .login-pill.out {
+      background: rgba(255,140,80,0.10);
+      color: rgba(255,180,120,0.95);
+      cursor: pointer;
+    }
+    .login-pill.out:hover { background: rgba(255,140,80,0.18); }
+    .login-pill .dot {
+      width: 5px; height: 5px; border-radius: 50%;
+    }
+    .login-pill.in  .dot { background: rgba(140,210,60,0.95); }
+    .login-pill.out .dot { background: rgba(255,180,80,0.95); }
+
+    .row-run {
+      flex-shrink: 0;
+      padding: 7px 18px;
+      background: var(--green);
+      color: var(--bg);
+      border: 0; border-radius: 8px;
+      font-family: inherit;
+      font-size: 12px; font-weight: 600;
+      cursor: pointer;
+      transition: background 120ms ease;
+    }
+    .row-run:hover { background: #9be04a; }
+    .row-run.stop {
+      background: rgba(255,107,107,0.15);
+      color: var(--red);
+      border: 1px solid rgba(255,107,107,0.35);
+    }
+    .row-run.stop:hover { background: rgba(255,107,107,0.22); }
+
+    .chevron {
+      flex-shrink: 0;
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
       background: transparent;
-      border: 1px solid rgba(255,255,255,0.08);
-      border-radius: 12px; cursor: pointer;
-      font-family: 'Poppins', sans-serif;
-      font-size: 12px; font-weight: 300;
-      color: rgba(255,255,255,0.35);
-      transition: all 0.2s;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: all 180ms ease;
+      font-size: 14px;
     }
-    .btn-cancel:hover { border-color: rgba(255,255,255,0.2); color: rgba(255,255,255,0.6); }
-    .btn-connect {
-      flex: 2; padding: 12px;
-      background: rgba(90,160,35,0.15);
-      border: 1px solid rgba(90,160,35,0.35);
-      border-radius: 12px; cursor: pointer;
-      font-family: 'Poppins', sans-serif;
-      font-size: 12px; font-weight: 400;
-      color: rgba(140,210,60,0.9);
-      transition: all 0.2s;
+    .chevron:hover { color: var(--text); border-color: rgba(255,255,255,0.18); }
+    .loop-card.expanded .chevron { transform: rotate(180deg); }
+
+    /* ── Expanded body (hidden by default) ── */
+    .loop-body {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 240ms ease;
+      border-top: 1px solid transparent;
     }
-    .btn-connect:hover { background: rgba(90,160,35,0.25); border-color: rgba(90,160,35,0.55); }
-
-    /* Card entrance animation */
-    .card { animation: fadeUp 0.5s cubic-bezier(0.16,1,0.3,1) both; }
-    .card:nth-child(1) { animation-delay: 0.1s; }
-    .card:nth-child(2) { animation-delay: 0.18s; }
-    .card:nth-child(3) { animation-delay: 0.26s; }
-    .card:nth-child(4) { animation-delay: 0.34s; }
-
-    @keyframes fadeUp {
-      from { opacity:0; transform:translateY(20px) scale(0.96); }
-      to   { opacity:1; transform:translateY(0) scale(1); }
+    .loop-card.expanded .loop-body {
+      max-height: min(80vh, 1200px);
+      overflow-y: auto;
+      border-top-color: var(--border);
+    }
+    .loop-body-inner {
+      padding: 18px 18px 16px;
     }
 
-    /* ── Footer ── */
+    .draft-card {
+      opacity: 0.85;
+      border-style: dashed;
+    }
+    .draft-card .loop-desc { color: var(--text-muted); }
+    .draft-note {
+      font-size: 11px;
+      color: rgba(255,180,80,0.7);
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: rgba(255,180,80,0.05);
+      border-radius: 6px;
+      line-height: 1.5;
+    }
+    .draft-summary {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.6;
+      margin-bottom: 6px;
+    }
+    .draft-summary .k { color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.06em; font-size: 10px; font-weight: 500; margin-right: 6px; }
+    .draft-summary .v { color: var(--text); margin-right: 12px; }
+    .draft-summary .chip {
+      display: inline-block; padding: 1px 7px;
+      background: rgba(140,210,60,0.10); color: var(--green);
+      border-radius: 8px; font-size: 10px; margin-right: 3px;
+    }
+
+    .loop-cfg {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px 14px;
+      margin-bottom: 14px;
+    }
+    .loop-field { display: flex; flex-direction: column; gap: 5px; }
+    .loop-field label {
+      font-size: 10px; font-weight: 500; letter-spacing: 0.06em;
+      text-transform: uppercase; color: var(--text-dim);
+    }
+    .loop-field input, .loop-field select {
+      background: rgba(0,0,0,0.25);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 12px;
+    }
+    .loop-field input:focus, .loop-field select:focus {
+      outline: none; border-color: var(--border-focus);
+    }
+
+    .loop-actions { display: flex; gap: 8px; align-items: center; }
+    .loop-actions .spacer { flex: 1; }
+    .loop-autosave {
+      font-size: 11px; color: var(--text-muted);
+      opacity: 0; transition: opacity 0.18s ease;
+      font-style: italic;
+    }
+    .loop-autosave.show { opacity: 1; }
+    .loop-autosave.saved { color: rgba(140,210,60,0.85); font-style: normal; }
+    .loop-btn-icon {
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 11px; font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text-muted);
+      transition: all 120ms ease;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .loop-btn-icon:hover { color: var(--text); border-color: rgba(255,255,255,0.18); }
+    .loop-btn-icon svg { width: 13px; height: 13px; }
+    .loop-btn {
+      padding: 7px 18px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      transition: all 120ms ease;
+    }
+    .loop-btn:hover { border-color: rgba(255,255,255,0.18); background: rgba(255,255,255,0.03); }
+    .loop-btn.save  { color: var(--text-muted); }
+    .loop-btn.stop  { color: var(--red); border-color: rgba(255,107,107,0.35); }
+    .loop-btn.stop:hover { background: rgba(255,107,107,0.08); }
+    .loop-btn:not(.save):not(.stop) { background: var(--green); color: var(--bg); border-color: var(--green); font-weight: 600; }
+    .loop-btn:not(.save):not(.stop):hover { background: #9be04a; }
+
+    .loop-msg {
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      min-height: 14px;
+    }
+
+    .loop-empty {
+      padding: 40px 0;
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    /* ── Footer ─────────────────────────────────────────────────── */
     .footer {
-      padding: 16px 28px;
-      display: flex; justify-content: space-between; align-items: center;
-      border-top: 1px solid rgba(255,255,255,0.04);
-      flex-shrink: 0; position: relative; z-index: 1;
+      flex-shrink: 0;
+      padding: 12px 24px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 1px solid var(--border);
+      background: rgba(0,0,0,0.18);
+      font-size: 11px;
+      color: var(--text-dim);
     }
-    .footer-left { font-size: 10px; color: rgba(255,255,255,0.15); letter-spacing: 1.5px; font-weight: 300; }
+    .footer-left, .footer-right { display: flex; align-items: center; gap: 6px; }
+    .footer-right { cursor: pointer; transition: color 120ms ease; }
+    .footer-right:hover { color: var(--text-muted); }
     .status-dot {
-      display: inline-block; width: 6px; height: 6px; border-radius: 50%;
-      background: #4ade80; box-shadow: 0 0 6px rgba(74,222,128,0.7);
-      margin-right: 8px; vertical-align: middle;
+      width: 6px; height: 6px;
+      background: var(--green);
+      border-radius: 50%;
+      box-shadow: 0 0 6px rgba(140,210,60,0.6);
     }
-    .footer-right { font-size: 10px; color: rgba(255,255,255,0.1); letter-spacing: 1.5px; font-weight: 300; }
+
+    /* ── Scrollbar polish ───────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }
   </style>
 </head>
 <body>
 
-  <!-- Animated background -->
-  <div class="bg-layer"></div>
-  <div class="particles" id="particles"></div>
-
-  <!-- Title bar -->
-  <div class="titlebar">
-    <div class="win-controls">
-      <div class="wc-btn wc-close"  onclick="window.close()"></div>
-      <div class="wc-btn wc-min"    onclick="window.silk && window.silk.minimize && window.silk.minimize()"></div>
-      <div class="wc-btn wc-max"    onclick="window.silk && window.silk.maximize && window.silk.maximize()"></div>
-    </div>
-    <div class="titlebar-left">
-      <img src="../silk-logo-transparent.png" alt="Silk" />
-      <span class="titlebar-name">Silk</span>
-    </div>
-    <div style="width:60px"></div><!-- balance -->
+  <!-- ── Solar System background ──────────────────────────────── -->
+  <div class="home-bg" aria-hidden="true">
+    <div class="star-field" id="star-field"></div>
+    <div class="ss-sun"></div>
+    <div class="ss-orbit" style="--r:90px;   --dur:15s;   --d:-3s">  <span class="ss-planet mercury"></span></div>
+    <div class="ss-orbit" style="--r:148px;  --dur:28s;   --d:-9s">  <span class="ss-planet venus"></span></div>
+    <div class="ss-orbit" style="--r:210px;  --dur:50s;   --d:-16s"> <span class="ss-planet earth"></span></div>
+    <div class="ss-orbit" style="--r:285px;  --dur:95s;   --d:-28s"> <span class="ss-planet mars"></span></div>
+    <div class="ss-orbit belt" style="--r:355px"></div>
+    <div class="ss-orbit" style="--r:450px;  --dur:350s;  --d:-80s"> <span class="ss-planet jupiter"></span></div>
+    <div class="ss-orbit outer" style="--r:610px;  --dur:860s;  --d:-200s"><span class="ss-planet saturn"></span></div>
+    <div class="ss-orbit outer" style="--r:790px;  --dur:2450s; --d:-400s"><span class="ss-planet uranus"></span></div>
+    <div class="ss-orbit outer" style="--r:980px;  --dur:4800s; --d:-700s"><span class="ss-planet neptune"></span></div>
   </div>
 
-  <!-- Hub content -->
-  <div class="content">
-    <div class="section-label">Connected Accounts</div>
+  <div class="shell">
 
-    <div class="grid">
-
-      <!-- LinkedIn -->
-      <div class="card linkedin connected" onclick="window.silk.openPlatform('linkedin')">
-        <div class="platform-icon" style="background:#0a66c2;">
-          <svg width="28" height="28" viewBox="0 0 24 24" fill="white">
-            <path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/>
-          </svg>
-        </div>
-        <span class="platform-name">LinkedIn</span>
-      </div>
-
-      <!-- Instagram — soon -->
-      <div class="card soon">
-        <div class="platform-icon" style="background:linear-gradient(135deg,#f09433,#e6683c,#dc2743,#cc2366,#bc1888);">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="white"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
-        </div>
-        <span class="platform-name">Instagram</span>
-        <span class="platform-sub">Coming soon</span>
-      </div>
-
-      <!-- Facebook — soon -->
-      <div class="card soon">
-        <div class="platform-icon" style="background:#1877f2;">
-          <svg width="26" height="26" viewBox="0 0 24 24" fill="white"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-        </div>
-        <span class="platform-name">Facebook</span>
-        <span class="platform-sub">Coming soon</span>
-      </div>
-
-      <!-- Add -->
-      <div class="card add-card" onclick="openAddModal()">
-        <div class="add-circle">+</div>
-        <span class="platform-name">Add account</span>
-      </div>
-
-    </div>
-  </div>
-
-  <div class="footer">
-    <div class="footer-left"><span class="status-dot"></span>1 account connected</div>
-    <div class="footer-right" style="cursor:pointer" onclick="window.silk && window.silk.viewLogs && window.silk.viewLogs()">
-      View Logs &nbsp;·&nbsp; by Tablon &nbsp;·&nbsp; v0.1
-    </div>
-  </div>
-
-  <!-- Add account modal -->
-  <div class="modal-overlay" id="addModal" style="display:none" onclick="handleOverlayClick(event)">
-    <div class="modal-card">
-      <div class="modal-title">Connect a new app</div>
-      <div class="modal-field">
-        <label>URL</label>
-        <input type="url" id="addUrl" placeholder="https://twitter.com" />
-      </div>
-      <div class="modal-field">
-        <label>Name</label>
-        <input type="text" id="addName" placeholder="Twitter" />
-      </div>
-      <div class="modal-actions">
-        <button class="btn-cancel" onclick="closeAddModal()">Cancel</button>
-        <button class="btn-connect" onclick="connectPlatform()">Connect</button>
+    <!-- ── Title bar ─────────────────────────────────────────────── -->
+    <div class="titlebar">
+      <div class="titlebar-name">
+        <img src="../loop-logo.png" alt="" />
+        Agent Loop
       </div>
     </div>
+
+    <!-- ── Main: CTA + Your loops ────────────────────────────────── -->
+    <div class="main">
+      <div class="main-inner">
+
+        <div class="cta" onclick="openLoopWizard()">
+          <div class="cta-icon">+</div>
+          <div class="cta-body">
+            <div class="cta-title">Start a new loop</div>
+            <div class="cta-desc">Build a loop step-by-step — pick a site, define the path, choose actions, set the source. We'll guide you through it in 7 questions.</div>
+          </div>
+          <div class="cta-arrow">→</div>
+        </div>
+
+        <div class="section-eyebrow">
+          <span>Your loops</span>
+          <span class="count" id="loops-count"></span>
+        </div>
+
+        <div id="loops-list" class="loops-list">
+          <div class="loop-empty">Loading loops…</div>
+        </div>
+
+        <div class="section-eyebrow" id="drafts-header" style="display:none;margin-top:32px;">
+          <span>Drafts</span>
+          <span class="count" id="drafts-count"></span>
+        </div>
+
+        <div id="drafts-list" class="loops-list"></div>
+
+      </div>
+    </div>
+
+    <!-- ── Footer ────────────────────────────────────────────────── -->
+    <div class="footer">
+      <div class="footer-left"><span class="status-dot"></span>Agent Loop · v0.1</div>
+      <div class="footer-right" onclick="window.loop && window.loop.viewLogs && window.loop.viewLogs()">View Logs</div>
+    </div>
+
   </div>
 
   <script>
-    // ── Custom platforms ──────────────────────────────────────────
-    function makeCustomCard(p) {
-      let domain = '';
-      try { domain = new URL(p.url).hostname; } catch (_) {}
+    const LOOP_API = 'http://127.0.0.1:3847';
 
-      const card = document.createElement('div');
-      card.className = 'card custom-card';
-      card.style.animationDelay = '0.1s';
-      card.innerHTML = `
-        <div class="custom-delete" data-id="${p.id}">×</div>
-        <div class="platform-icon" style="background:rgba(255,255,255,0.05)">
-          <img src="https://www.google.com/s2/favicons?domain=${domain}&sz=64"
-               width="36" height="36" style="border-radius:8px"
-               onerror="this.style.display='none'" />
-        </div>
-        <span class="platform-name">${p.name}</span>
-      `;
-      card.querySelector('.custom-delete').addEventListener('click', async (e) => {
-        e.stopPropagation();
-        await window.silk.deleteCustomPlatform(p.id);
-        card.remove();
-        updateFooterCount();
-      });
-      card.addEventListener('click', () => window.silk.openCustomPlatform(p.id));
-      return card;
+    async function loopApi(path, body) {
+      const opts = body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {};
+      const r = await fetch(LOOP_API + path, opts);
+      return r.json();
     }
 
-    function updateFooterCount() {
-      const count = 1 + document.querySelectorAll('.custom-card').length;
-      document.querySelector('.footer-left').innerHTML =
-        `<span class="status-dot"></span>${count} account${count !== 1 ? 's' : ''} connected`;
+    function openLoopWizard() {
+      if (window.loop?.openLoopWizard) window.loop.openLoopWizard();
     }
 
-    async function loadCustomPlatforms() {
-      if (!window.silk?.getCustomPlatforms) return;
-      const platforms = await window.silk.getCustomPlatforms();
-      const grid   = document.querySelector('.grid');
-      const addCard = document.querySelector('.add-card');
-      grid.querySelectorAll('.custom-card').forEach(c => c.remove());
-      for (const p of platforms) grid.insertBefore(makeCustomCard(p), addCard);
-      updateFooterCount();
+    // ── Loops list ────────────────────────────────────────────────
+    // Split into structural render (form fields, one-time per loop list change)
+    // and state patch (idle/running badge + Run/Stop button, runs on every poll).
+    // This prevents the 5s poll from clobbering whatever the user has typed.
+
+    let _lastLoopSig = '';   // signature of loop set — re-render only when this changes
+    const _loginCache = new Map();  // domain → { loggedIn, checkedAt }
+
+    // ── Live progress (fast poll, only while something runs) ──────
+    const STEP_LABELS = {
+      'starting':       'Starting',
+      'navigating':     'Navigating',
+      'uploading-image':'Uploading image',
+      'tagging':        'Tagging',
+      'typing-caption': 'Typing caption',
+      'publishing':     'Publishing',
+      'pausing':        'Pausing',
+    };
+    let _livePollTimer = null;
+    function startLivePoll() {
+      if (_livePollTimer) return;
+      _livePollTimer = setInterval(updateLiveStrip, 1000);
+      updateLiveStrip();
+    }
+    function stopLivePoll() {
+      if (_livePollTimer) clearInterval(_livePollTimer);
+      _livePollTimer = null;
+      // Hide all live strips
+      document.querySelectorAll('.loop-card.live').forEach(c => c.classList.remove('live'));
+    }
+    async function updateLiveStrip() {
+      let st;
+      try { st = await loopApi('/loop/state', {}); } catch (_) { return; }
+      if (!st.ok || !st.result?.running) { stopLivePoll(); return; }
+      const s = st.result;
+      const card = document.querySelector(`.loop-card[data-loop="${s.name}"]`);
+      if (!card) return;
+      card.classList.add('live');
+      const lbl = card.querySelector('[data-step-label]');
+      const sub = card.querySelector('[data-step-subject]');
+      const cnt = card.querySelector('[data-step-count]');
+      const cd  = card.querySelector('[data-step-countdown]');
+      if (lbl) lbl.textContent = STEP_LABELS[s.step] || s.step || '—';
+      if (sub) sub.textContent = s.currentProfile ? '· ' + s.currentProfile : '';
+      if (cnt) cnt.textContent = s.postedThisRun || 0;
+      if (cd) {
+        cd.textContent = (s.step === 'pausing' && s.pauseSecondsRemaining > 0)
+          ? `· next post in ${s.pauseSecondsRemaining}s`
+          : '';
+      }
+      const prog = card.querySelector('[data-step-progress]');
+      if (prog) {
+        if (s.step === 'pausing' && s.pauseTotalSeconds > 0) {
+          const pct = Math.min(100, Math.max(0, 100 * (1 - s.pauseSecondsRemaining / s.pauseTotalSeconds)));
+          prog.style.width = pct + '%';
+        } else {
+          // Mid-action: indeterminate-ish — show a thin animated sliver
+          prog.style.width = '30%';
+        }
+      }
     }
 
-    // ── Modal ─────────────────────────────────────────────────────
-    function openAddModal() {
-      document.getElementById('addModal').style.display = 'flex';
-      setTimeout(() => document.getElementById('addUrl').focus(), 50);
-    }
-
-    function closeAddModal() {
-      document.getElementById('addModal').style.display = 'none';
-      document.getElementById('addUrl').value  = '';
-      document.getElementById('addName').value = '';
-      document.getElementById('addUrl').classList.remove('error');
-    }
-
-    function handleOverlayClick(e) {
-      if (e.target === e.currentTarget) closeAddModal();
-    }
-
-    document.getElementById('addUrl').addEventListener('input', (e) => {
-      e.target.classList.remove('error');
-      const raw = e.target.value.trim();
-      if (!raw) return;
+    async function checkLogin(domain) {
       try {
-        const url = raw.startsWith('http') ? raw : 'https://' + raw;
-        const host = new URL(url).hostname.replace('www.', '').split('.')[0];
-        if (!document.getElementById('addName').value)
-          document.getElementById('addName').value = host.charAt(0).toUpperCase() + host.slice(1);
-      } catch (_) {}
-    });
+        const r = await loopApi('/site/login-status', { domain });
+        if (r.ok) _loginCache.set(domain, r.result);
+        return r.result;
+      } catch (_) { return null; }
+    }
 
-    document.addEventListener('keydown', (e) => {
-      if (document.getElementById('addModal').style.display === 'none') return;
-      if (e.key === 'Escape') closeAddModal();
-      if (e.key === 'Enter')  connectPlatform();
-    });
+    async function checkApiCredentials(domain) {
+      if (!domain) return null;
+      if (domain !== 'eventbrite.com') return null;
+      try {
+        const r = await loopApi('/eventbrite/credentials/meta', {});
+        const meta = r.ok ? r.result : null;
+        if (!meta?.configured) {
+          const out = { ok: false, reason: 'No Eventbrite orgs configured' };
+          _loginCache.set('__api:' + domain, out);
+          return out;
+        }
+        const reachable = (meta.orgs || []).filter(o => o.keychainEntryFound);
+        const missing   = (meta.orgs || []).filter(o => !o.keychainEntryFound);
+        const ok = reachable.length > 0;
+        const reason = ok
+          ? (missing.length ? `${reachable.length} of ${meta.orgs.length} orgs reachable (${missing.map(o => o.label).join(', ')} missing)` : '')
+          : `Keychain entries missing for: ${missing.map(o => o.keychainService).join(', ')}`;
+        const out = { ok, reason };
+        _loginCache.set('__api:' + domain, out);
+        return out;
+      } catch (_) { return null; }
+    }
 
-    async function connectPlatform() {
-      let url  = document.getElementById('addUrl').value.trim();
-      let name = document.getElementById('addName').value.trim();
-      if (!url) { document.getElementById('addUrl').classList.add('error'); return; }
-      if (!url.startsWith('http')) url = 'https://' + url;
-      try { new URL(url); } catch (_) {
-        document.getElementById('addUrl').classList.add('error'); return;
+    function loginPillHtml(domain, loginVia) {
+      if (loginVia === 'api') {
+        const s = _loginCache.get('__api:' + domain);
+        if (!s) return '';
+        if (s.ok) return `<span class="login-pill in" title="Authenticated via API key"><span class="dot"></span>API ✓</span>`;
+        return `<span class="login-pill out" title="${esc(s.reason || 'API credentials not configured')}"><span class="dot"></span>API key missing</span>`;
       }
-      if (!name) {
+      const s = _loginCache.get(domain);
+      if (!s || s.status === 'unknown') return '';
+      if (s.loggedIn) {
+        return `<span class="login-pill in" title="Logged in to ${domain}"><span class="dot"></span>logged in</span>`;
+      }
+      return `<span class="login-pill out" title="Click to open ${domain} and log in" onclick="event.stopPropagation();openSiteForLogin('${domain}')"><span class="dot"></span>not logged in</span>`;
+    }
+
+    function openSiteForLogin(domain) {
+      // Map domain → platform key that openPlatform expects
+      const platformMap = { 'linkedin.com': 'linkedin', 'eventbrite.com': 'eventbrite', 'instagram.com': 'instagram', 'facebook.com': 'facebook', 'x.com': 'twitter', 'youtube.com': 'youtube' };
+      const key = platformMap[domain] || domain.split('.')[0];
+      if (window.loop?.openPlatform) window.loop.openPlatform(key);
+    }
+
+    async function loadLoops(forceRender = false) {
+      const el    = document.getElementById('loops-list');
+      const count = document.getElementById('loops-count');
+      let r;
+      try { r = await loopApi('/loop/list'); }
+      catch (e) { el.innerHTML = `<div class="loop-empty">Agent Loop command server unreachable.</div>`; return; }
+      if (!r.ok || !r.loops?.length) {
+        el.innerHTML = `<div class="loop-empty">No loops yet. Click <strong>Start a new loop</strong> above to build your first one.</div>`;
+        count.textContent = '';
+        _lastLoopSig = '';
+        return;
+      }
+
+      const running = r.running;
+      count.textContent = `${r.loops.length} installed${running ? ' · 1 running' : ''}`;
+
+      // Signature changes when the loop set changes (rare).
+      const sig = r.loops.map(l => l.name).sort().join('|');
+      const needsStructuralRender = forceRender || sig !== _lastLoopSig;
+
+      if (needsStructuralRender) {
+        // Preserve expanded state across re-renders
+        const expanded = new Set(
+          [...document.querySelectorAll('.loop-card.expanded')].map(c => c.dataset.loop)
+        );
+        const cards = await Promise.all(r.loops.map(async loop => {
+          const cfgRes = await loopApi('/loop/config/read', { name: loop.name }).catch(() => ({ result: {} }));
+          const cfg = cfgRes.result || {};
+          const reqInputs = loop.requirements?.inputs || [];
+          const fields = reqInputs.map(inp => {
+            const val = cfg[inp.key] ?? inp.default ?? '';
+            if (inp.type === 'select') {
+              const opts = (inp.options || []).map(o =>
+                `<option value="${o.value}" ${o.value === val ? 'selected' : ''}>${o.label}</option>`).join('');
+              return `<div class="loop-field"><label>${inp.label}</label><select data-key="${inp.key}">${opts}</select></div>`;
+            }
+            if (inp.type === 'date') {
+              // Chromium renders <input type="date"> as a calendar popup.
+              // Accept either YYYY-MM-DD or any parseable date string in config.
+              let v = '';
+              if (val) {
+                const m = String(val).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                if (m) v = `${m[1]}-${m[2]}-${m[3]}`;
+                else {
+                  const d = new Date(val);
+                  if (!isNaN(d.getTime())) {
+                    const pad = n => String(n).padStart(2, '0');
+                    v = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+                  }
+                }
+              }
+              return `<div class="loop-field"><label>${inp.label}</label><input type="date" data-key="${inp.key}" value="${v}" /><span class="field-hint" style="font-size:11px;color:var(--text-muted);margin-top:4px;display:block">${inp.hint || ''}</span></div>`;
+            }
+            if (inp.type === 'time') {
+              // 24-hour HH:MM
+              let v = '';
+              if (val) {
+                const m = String(val).match(/(\d{1,2}):(\d{2})/);
+                if (m) v = `${String(m[1]).padStart(2,'0')}:${m[2]}`;
+              }
+              return `<div class="loop-field"><label>${inp.label}</label><input type="time" data-key="${inp.key}" value="${v}" /><span class="field-hint" style="font-size:11px;color:var(--text-muted);margin-top:4px;display:block">${inp.hint || ''}</span></div>`;
+            }
+            if (inp.type === 'eventbrite-events') {
+              const selected = Array.isArray(val) ? val : (val ? String(val).split(',').filter(Boolean) : []);
+              const savedOrgId = cfg.orgId || '';
+              return `
+                <div class="loop-field loop-field-wide" data-key="${inp.key}" data-type="eventbrite-events" data-stored-org-id="${esc(savedOrgId)}">
+                  <label>${inp.label} <span data-eb-count style="color:var(--text-muted);font-weight:400">· ${selected.length} selected</span></label>
+                  <div data-eb-banner class="eb-banner" style="display:none;font-size:12px;padding:8px 10px;border-radius:6px;margin-bottom:8px"></div>
+                  <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap">
+                    <select data-eb-org style="min-width:160px;padding:6px 10px;font-size:12px;background:var(--bg-elev);color:var(--text);border:1px solid var(--border);border-radius:6px">
+                      <option value="">— pick organization —</option>
+                    </select>
+                    <input type="text" data-eb-filter placeholder="Filter by title…" style="flex:1;min-width:160px" />
+                    <button type="button" data-eb-refresh class="loop-btn-icon" style="padding:6px 10px;font-size:12px">↻ Refresh</button>
+                    <button type="button" data-eb-checkall class="loop-btn-icon" style="padding:6px 10px;font-size:12px">Select all</button>
+                    <button type="button" data-eb-clear    class="loop-btn-icon" style="padding:6px 10px;font-size:12px">Clear all</button>
+                  </div>
+                  <div data-eb-list style="max-height:280px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;padding:4px"></div>
+                  <input type="hidden" data-eb-value data-stored-selected='${JSON.stringify(selected)}' />
+                  <input type="hidden" data-eb-orgid value="${esc(savedOrgId)}" />
+                  <span class="field-hint" style="font-size:11px;color:var(--text-muted);margin-top:6px;display:block">${inp.hint || ''}</span>
+                </div>`;
+            }
+            return `<div class="loop-field"><label>${inp.label}</label><input data-key="${inp.key}" value="${(val + '').replace(/"/g, '&quot;')}" placeholder="${inp.hint || ''}"/></div>`;
+          }).join('');
+          const isExpanded = expanded.has(loop.name);
+          const domain = loop.requirements?.platform || '';
+          const loginVia = loop.requirements?.loginVia || 'browser';
+          return `
+            <div class="loop-card ${isExpanded ? 'expanded' : ''}" data-loop="${loop.name}" data-domain="${domain}" data-login-via="${loginVia}">
+              <div class="loop-row" onclick="toggleLoopExpand(event, '${loop.name}')">
+                <div class="loop-row-body">
+                  <div class="loop-name">${loop.name}</div>
+                  <div class="loop-desc">${loop.description || ''}</div>
+                </div>
+                <span data-login-pill>${loginPillHtml(domain, loginVia)}</span>
+                <span class="loop-state idle" data-state-badge>○ IDLE</span>
+                <button class="row-run" data-run-btn onclick="event.stopPropagation();startLoopRun('${loop.name}')">Run</button>
+                <button class="chevron" aria-label="Expand">
+                  <svg viewBox="0 0 12 8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" width="11" height="7"><polyline points="1,1.5 6,6.5 11,1.5"/></svg>
+                </button>
+              </div>
+              <div class="live-strip" data-live-strip>
+                <div class="live-step">
+                  <span class="step-dot"></span>
+                  <span class="step-label" data-step-label>—</span>
+                  <span class="step-subject" data-step-subject></span>
+                </div>
+                <div class="live-meta">
+                  <span class="count">Posted: <strong data-step-count>0</strong></span>
+                  <span class="countdown" data-step-countdown></span>
+                </div>
+                <div class="live-progress"><div class="fill" data-step-progress></div></div>
+              </div>
+              <div class="loop-body">
+                <div class="loop-body-inner">
+                  <div class="loop-cfg">${fields}</div>
+                  <div class="loop-actions">
+                    <span class="loop-autosave" data-autosave-status></span>
+                    <div class="spacer"></div>
+                    <button class="loop-btn-icon" onclick="cloneLoop('${loop.name}')" title="Open the wizard pre-filled with this loop's values. Saves a new loop (your original keeps running).">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                      Clone as new
+                    </button>
+                  </div>
+                  <div class="loop-msg" id="msg-${loop.name}"></div>
+                </div>
+              </div>
+            </div>`;
+        }));
+        el.innerHTML = cards.join('');
+        _lastLoopSig = sig;
+
+        // Initialize any eventbrite-events pickers in the freshly rendered DOM.
+        document.querySelectorAll('[data-type="eventbrite-events"]').forEach(initEventbritePicker);
+
+        // Auto-save: wire each card's inputs so changes persist without a Save button.
+        document.querySelectorAll('.loop-card').forEach(card => wireAutoSave(card));
+      }
+
+      // Patch state badge + run/stop button on every poll (no input clobber)
+      r.loops.forEach(loop => {
+        const card = document.querySelector(`.loop-card[data-loop="${loop.name}"]`);
+        if (!card) return;
+        const isRunning = running === loop.name;
+        const badge = card.querySelector('[data-state-badge]');
+        if (badge) {
+          badge.className = `loop-state ${isRunning ? 'running' : 'idle'}`;
+          badge.textContent = isRunning ? '● RUNNING' : '○ IDLE';
+        }
+        const runBtn = card.querySelector('[data-run-btn]');
+        if (runBtn) {
+          if (isRunning) {
+            runBtn.className = 'row-run stop';
+            runBtn.textContent = 'Stop';
+            runBtn.onclick = (e) => { e.stopPropagation(); stopLoopRun(); };
+          } else {
+            runBtn.className = 'row-run';
+            runBtn.textContent = 'Run';
+            runBtn.onclick = (e) => { e.stopPropagation(); startLoopRun(loop.name); };
+          }
+        }
+        // Refresh login pill from cache
+        const pillSlot = card.querySelector('[data-login-pill]');
+        const domain   = card.dataset.domain;
+        const lv       = card.dataset.loginVia || 'browser';
+        if (pillSlot && domain) pillSlot.innerHTML = loginPillHtml(domain, lv);
+      });
+
+      // Fire-and-forget auth checks for each unique (domain, loginVia) pair
+      const browserDomains = [...new Set(r.loops.filter(l => (l.requirements?.loginVia || 'browser') === 'browser').map(l => l.requirements?.platform).filter(Boolean))];
+      const apiLoops       = r.loops.filter(l => l.requirements?.loginVia === 'api');
+      Promise.all([
+        ...browserDomains.map(checkLogin),
+        ...apiLoops.map(l => checkApiCredentials(l.requirements?.platform)),
+      ]).then(() => {
+        document.querySelectorAll('.loop-card').forEach(card => {
+          const pillSlot = card.querySelector('[data-login-pill]');
+          const domain   = card.dataset.domain;
+          const lv       = card.dataset.loginVia || 'browser';
+          if (pillSlot && domain) pillSlot.innerHTML = loginPillHtml(domain, lv);
+        });
+      });
+
+      // Live progress: start fast-poll when running, stop when idle
+      if (running) startLivePoll();
+      else         stopLivePoll();
+    }
+
+    // ── Expand/collapse a loop card ───────────────────────────────
+    // Run button stops its own propagation, so any other click on the row
+    // (including chevron, body, status badge) bubbles here and toggles.
+    function toggleLoopExpand(e, name) {
+      const card = document.querySelector(`.loop-card[data-loop="${name}"]`);
+      if (card) card.classList.toggle('expanded');
+    }
+
+    // ── "Clone as new" — opens wizard pre-filled with this loop's values ──
+    function cloneLoop(name) {
+      if (window.loop?.openLoopWizard) window.loop.openLoopWizard(name);
+    }
+
+    // ── Drafts list (saved manifests from the wizard) ─────────────
+    async function loadDrafts() {
+      const el     = document.getElementById('drafts-list');
+      const header = document.getElementById('drafts-header');
+      const count  = document.getElementById('drafts-count');
+      let r;
+      try { r = await loopApi('/loop/drafts/list'); }
+      catch (e) { header.style.display = 'none'; el.innerHTML = ''; return; }
+      const drafts = (r.ok && r.result?.drafts) || [];
+      if (!drafts.length) { header.style.display = 'none'; el.innerHTML = ''; return; }
+
+      header.style.display = '';
+      count.textContent = `${drafts.length} saved · not yet runnable`;
+
+      el.innerHTML = drafts.map(d => {
+        const m = d.manifest || {};
+        const actions = (m.actions || []).map(a => `<span class="chip">${a.replace(/^linkedin-/, '')}</span>`).join('');
+        // Only post-to-company-page on linkedin.com can be promoted today
+        const canPromote = m.useCase === 'post-to-company-page' && m.site === 'linkedin.com';
+        return `
+          <div class="loop-card draft-card" data-draft="${d.file}">
+            <div class="loop-head">
+              <div>
+                <div class="loop-name">${m.name || m.intent?.name || d.file}</div>
+                <div class="loop-desc">${m.useCase && m.useCase !== '__blank__' ? 'Use case: ' + m.useCase : 'Custom (blank)'} · saved ${timeAgo(d.savedAt)}</div>
+              </div>
+              <span class="loop-state draft">◐ DRAFT</span>
+            </div>
+            <div class="draft-summary">
+              <span class="k">Site</span><span class="v">${m.site || '—'}</span>
+              <span class="k">Path</span><span class="v">${m.path === '__teach__' ? 'teach new (TODO)' : (m.path || '—')}</span>
+              <span class="k">Source</span><span class="v">${m.source?.folder || '—'}</span>
+            </div>
+            ${actions ? `<div class="draft-summary"><span class="k">Actions</span>${actions}</div>` : ''}
+            ${canPromote
+              ? `<div class="draft-note" style="background:rgba(140,210,60,0.05);color:rgba(140,210,60,0.75);border-color:rgba(140,210,60,0.15)">
+                  ◐ Ready to promote. Click <strong>Promote to runnable</strong> below — we'll generate the loop directory, copy the template orchestrator, and move it to <strong>Your loops</strong>. You'll fill in the LinkedIn Company ID before the first Run.
+                 </div>`
+              : `<div class="draft-note">
+                  ◐ Draft saved, but no runnable template exists for this use case yet. Today only <code>post-to-company-page</code> on <code>linkedin.com</code> can be promoted to a runnable loop. We'll add more templates as we ship them.
+                 </div>`
+            }
+            <div class="loop-actions">
+              <button class="loop-btn save" onclick="deleteDraft('${d.file}')">Delete draft</button>
+              <div class="spacer"></div>
+              ${canPromote
+                ? `<button class="loop-btn" onclick="promoteDraft('${d.file}')">Promote to runnable →</button>`
+                : `<button class="loop-btn save" disabled title="No runnable template exists for this use case yet" style="opacity:0.45;cursor:not-allowed">Promote (unsupported)</button>`}
+            </div>
+            <div class="loop-msg" id="draftmsg-${d.file}"></div>
+          </div>`;
+      }).join('');
+    }
+
+    async function promoteDraft(file) {
+      const msg = document.getElementById('draftmsg-' + file);
+      if (msg) msg.textContent = 'Promoting…';
+      const r = await loopApi('/loop/drafts/promote', { file });
+      if (r.ok) {
+        if (msg) msg.textContent = '✓ Promoted — see Your loops above';
+        // Force a full structural refresh so the new loop appears
+        await loadLoops(true);
+        await loadDrafts();
+      } else {
+        if (msg) msg.textContent = '✗ ' + (r.error || 'Promote failed');
+      }
+    }
+
+    async function deleteDraft(file) {
+      if (!confirm('Delete this draft?')) return;
+      await loopApi('/loop/drafts/delete', { file });
+      loadDrafts();
+    }
+
+    function timeAgo(iso) {
+      if (!iso) return '';
+      const ms = Date.now() - new Date(iso).getTime();
+      const s = Math.floor(ms / 1000);
+      if (s < 60) return s + 's ago';
+      if (s < 3600) return Math.floor(s / 60) + 'm ago';
+      if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+      return Math.floor(s / 86400) + 'd ago';
+    }
+
+    // ── Auto-save plumbing ────────────────────────────────────────
+    const _saveTimers = new Map();      // loopName → setTimeout id
+    const _saveDebounceMs = 600;
+    function scheduleAutoSave(loopName) {
+      const existing = _saveTimers.get(loopName);
+      if (existing) clearTimeout(existing);
+      const card = document.querySelector(`.loop-card[data-loop="${loopName}"]`);
+      const statusEl = card?.querySelector('[data-autosave-status]');
+      if (statusEl) {
+        statusEl.classList.remove('saved');
+        statusEl.classList.add('show');
+        statusEl.textContent = 'Saving…';
+      }
+      const t = setTimeout(async () => {
+        _saveTimers.delete(loopName);
+        await saveLoopConfig(loopName, { silent: true });
+        if (statusEl) {
+          statusEl.classList.add('saved');
+          statusEl.textContent = '✓ Saved';
+          setTimeout(() => { if (statusEl) statusEl.classList.remove('show'); }, 1800);
+        }
+      }, _saveDebounceMs);
+      _saveTimers.set(loopName, t);
+    }
+    function wireAutoSave(card) {
+      const loopName = card.dataset.loop;
+      if (!loopName) return;
+      card.querySelectorAll('[data-key]').forEach(el => {
+        // Skip the event-picker wrapper — its checkboxes fire saves directly
+        if (el.dataset.type === 'eventbrite-events') return;
+        // 'change' covers committed text/date/time/select; 'input' coalesces with debounce
+        el.addEventListener('change', () => scheduleAutoSave(loopName));
+        el.addEventListener('input',  () => scheduleAutoSave(loopName));
+      });
+    }
+
+    // ── Eventbrite events picker (used by loops with input type="eventbrite-events") ──
+    const _ebState = new WeakMap();  // wrapper element → { events, selected, filter }
+
+    async function initEventbritePicker(wrapper) {
+      const banner   = wrapper.querySelector('[data-eb-banner]');
+      const list     = wrapper.querySelector('[data-eb-list]');
+      const filterEl = wrapper.querySelector('[data-eb-filter]');
+      const orgSel   = wrapper.querySelector('[data-eb-org]');
+      const hidden   = wrapper.querySelector('[data-eb-value]');
+      const orgHidden = wrapper.querySelector('[data-eb-orgid]');
+
+      let selected = [];
+      try { selected = JSON.parse(hidden.dataset.storedSelected || '[]'); } catch (_) {}
+      const savedOrgId = wrapper.dataset.storedOrgId || '';
+      _ebState.set(wrapper, { events: [], selected, filter: '', orgId: savedOrgId });
+
+      // Populate the org dropdown from the configured orgs list.
+      try {
+        const orgsRes = await loopApi('/eventbrite/orgs/list', {});
+        const orgs = (orgsRes.ok && orgsRes.result) || [];
+        const opts = orgs.map(o => {
+          const sel = String(o.orgId) === String(savedOrgId) ? 'selected' : '';
+          const warn = o.keychainEntryFound ? '' : ' ⚠';
+          return `<option value="${esc(o.orgId)}" ${sel}>${esc(o.label)}${warn}</option>`;
+        }).join('');
+        orgSel.innerHTML = `<option value="">— pick organization —</option>${opts}`;
+      } catch (e) {
+        banner.style.display = 'block';
+        banner.style.background = 'rgba(220,80,80,0.15)';
+        banner.style.color = '#ff8888';
+        banner.textContent = '✗ Could not load org list: ' + e.message;
+      }
+
+      // Buttons + dropdowns
+      orgSel.onchange = () => {
+        const s = _ebState.get(wrapper);
+        s.orgId = orgSel.value;
+        s.events = [];
+        s.selected = [];  // changing org invalidates prior selection
+        orgHidden.value = s.orgId;
+        renderEbList(wrapper);
+        const card = wrapper.closest('.loop-card');
+        if (card) scheduleAutoSave(card.dataset.loop);
+        if (s.orgId) fetchEbEvents(wrapper, true);
+      };
+      wrapper.querySelector('[data-eb-refresh]').onclick = () => fetchEbEvents(wrapper, true);
+      wrapper.querySelector('[data-eb-checkall]').onclick = () => {
+        const s = _ebState.get(wrapper);
+        const matching = filteredEvents(s);
+        const merged = new Set([...s.selected, ...matching.map(e => e.id)]);
+        s.selected = [...merged];
+        renderEbList(wrapper);
+        const card = wrapper.closest('.loop-card');
+        if (card) scheduleAutoSave(card.dataset.loop);
+      };
+      wrapper.querySelector('[data-eb-clear]').onclick = () => {
+        _ebState.get(wrapper).selected = [];
+        renderEbList(wrapper);
+        const card = wrapper.closest('.loop-card');
+        if (card) scheduleAutoSave(card.dataset.loop);
+      };
+      filterEl.oninput = (e) => {
+        _ebState.get(wrapper).filter = e.target.value;
+        renderEbList(wrapper);
+      };
+
+      // First paint: empty state, then auto-fetch if an org is preselected
+      renderEbList(wrapper);
+      if (savedOrgId) await fetchEbEvents(wrapper, false);
+    }
+
+    function filteredEvents(state) {
+      const f = (state.filter || '').trim().toLowerCase();
+      return f ? state.events.filter(e => (e.title || '').toLowerCase().includes(f)) : state.events;
+    }
+
+    function renderEbList(wrapper) {
+      const state    = _ebState.get(wrapper);
+      const list     = wrapper.querySelector('[data-eb-list]');
+      const countEl  = wrapper.querySelector('[data-eb-count]');
+      const hidden   = wrapper.querySelector('[data-eb-value]');
+      const visible  = filteredEvents(state);
+      const chosen   = new Set(state.selected);
+
+      if (!state.events.length) {
+        list.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:12px">Click ↻ Refresh to load events from Eventbrite.</div>`;
+      } else if (!visible.length) {
+        list.innerHTML = `<div style="padding:14px;text-align:center;color:var(--text-muted);font-size:12px">No events match the filter.</div>`;
+      } else {
+        list.innerHTML = visible.map(ev => {
+          const when = ev.startLocal
+            ? new Date(ev.startLocal).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+            : '(no date)';
+          return `
+            <label class="eb-row" data-eid="${ev.id}" style="display:flex;gap:8px;align-items:flex-start;padding:7px 8px;border-radius:4px;cursor:pointer">
+              <input type="checkbox" ${chosen.has(ev.id) ? 'checked' : ''} style="margin-top:3px;flex-shrink:0" />
+              <div style="flex:1;min-width:0">
+                <div style="font-size:13px;line-height:1.3;color:var(--text)">${esc(ev.title)}</div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${esc(when)} · ${esc(ev.status || '')} · ${ev.id}</div>
+              </div>
+            </label>`;
+        }).join('');
+        list.querySelectorAll('.eb-row').forEach(row => {
+          row.onclick = (e) => {
+            // Avoid double-toggle when click lands on checkbox (it already toggled)
+            if (e.target.tagName !== 'INPUT') row.querySelector('input').checked = !row.querySelector('input').checked;
+            const id = row.dataset.eid;
+            const s  = _ebState.get(wrapper);
+            const i  = s.selected.indexOf(id);
+            const checked = row.querySelector('input').checked;
+            if (checked && i === -1) s.selected.push(id);
+            if (!checked && i !== -1) s.selected.splice(i, 1);
+            updateEbCount(wrapper);
+            const loopCard = wrapper.closest('.loop-card');
+            if (loopCard) scheduleAutoSave(loopCard.dataset.loop);
+          };
+        });
+      }
+      updateEbCount(wrapper);
+      hidden.value = JSON.stringify(state.selected);
+    }
+
+    function updateEbCount(wrapper) {
+      const state = _ebState.get(wrapper);
+      const visible = filteredEvents(state);
+      const countEl = wrapper.querySelector('[data-eb-count]');
+      countEl.textContent = `· ${state.selected.length} selected · ${visible.length} ${state.filter ? 'matching' : 'total'}`;
+      wrapper.querySelector('[data-eb-value]').value = JSON.stringify(state.selected);
+    }
+
+    async function fetchEbEvents(wrapper, showProgress) {
+      const banner = wrapper.querySelector('[data-eb-banner]');
+      const state = _ebState.get(wrapper);
+      banner.style.display = 'none';
+      if (!state.orgId) {
+        banner.style.display = 'block';
+        banner.style.background = 'rgba(220,140,40,0.15)';
+        banner.style.color = '#f0a050';
+        banner.textContent = 'Pick an organization first.';
+        return;
+      }
+      try {
+        if (showProgress) {
+          banner.style.display = 'block';
+          banner.style.background = 'rgba(100,160,200,0.12)';
+          banner.style.color = '#88b8d8';
+          banner.textContent = `Fetching events for ${state.orgId}…`;
+        }
+        const r = await loopApi('/eventbrite/events/list', { orgId: state.orgId, futureOnly: true });
+        if (!r.ok) throw new Error(r.error || 'List failed');
+        state.events = r.result || [];
+        renderEbList(wrapper);
+        banner.style.display = 'block';
+        banner.style.background = 'rgba(140,210,60,0.12)';
+        banner.style.color = '#a8d870';
+        banner.textContent = `✓ Loaded ${state.events.length} future events from ${(state.events[0]?.orgLabel) || state.orgId}.`;
+        setTimeout(() => { if (banner.textContent.startsWith('✓')) banner.style.display = 'none'; }, 3500);
+      } catch (e) {
+        banner.style.display = 'block';
+        banner.style.background = 'rgba(220,80,80,0.15)';
+        banner.style.color = '#ff8888';
+        banner.textContent = '✗ ' + e.message;
+      }
+    }
+
+    function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]); }
+
+    async function saveLoopConfig(name, opts = {}) {
+      const card = document.querySelector(`[data-loop="${name}"]`);
+      if (!card) return;
+      const cfg = {};
+      card.querySelectorAll('[data-key]').forEach(el => {
+        // Event picker stores its selection in a hidden input as JSON,
+        // plus the chosen org's ID under cfg.orgId.
+        if (el.dataset.type === 'eventbrite-events') {
+          const hidden = el.querySelector('[data-eb-value]');
+          try { cfg[el.dataset.key] = JSON.parse(hidden.value || '[]'); }
+          catch (_) { cfg[el.dataset.key] = []; }
+          const orgHidden = el.querySelector('[data-eb-orgid]');
+          if (orgHidden) cfg.orgId = orgHidden.value || '';
+        } else {
+          cfg[el.dataset.key] = el.value;
+        }
+      });
+      const msg = document.getElementById('msg-' + name);
+      if (!opts.silent && msg) msg.textContent = 'Saving…';
+      const r = await loopApi('/loop/config/save', { name, config: cfg });
+      if (r.ok) {
+        if (!opts.silent && msg) {
+          msg.innerHTML = '✓ Saved · ' + Object.entries(cfg).filter(([k,v]) => v).map(([k,v]) => `${k}=${String(v).slice(0,40)}`).join(' · ');
+        }
+        // Skip the structural re-render in silent mode — preserves input focus
+        // for the user mid-edit. Server-side normalizations (e.g. LinkedIn
+        // companyId/folder rewrites) will reflect on the next 5s poll.
+        if (!opts.silent) await loadLoops(true);
+      } else {
+        if (msg) msg.textContent = '✗ ' + r.error;
+      }
+      if (!opts.silent) setTimeout(() => { const m = document.getElementById('msg-' + name); if (m) m.textContent = ''; }, 4000);
+      return r;
+    }
+
+    async function startLoopRun(name) {
+      const card = document.querySelector(`.loop-card[data-loop="${name}"]`);
+      const domain   = card?.dataset.domain;
+      const loginVia = card?.dataset.loginVia || 'browser';
+      const msg = document.getElementById('msg-' + name);
+
+      // API-driven loops bypass browser-session pre-flights entirely.
+      if (loginVia === 'api') {
+        const creds = await checkApiCredentials(domain);
+        if (creds && !creds.ok) {
+          alert(`API credentials missing for ${name}:\n\n${creds.reason}`);
+          return;
+        }
+        return launchLoop(name);
+      }
+
+      // Pre-flight 1: is the loop's site logged in (cookie)?
+      if (domain) {
+        const status = await checkLogin(domain);
+        if (status && status.loggedIn === false) {
+          const ok = confirm(
+            `You're not logged in to ${domain}.\n\n` +
+            `Running "${name}" without an active session will fail. Open ${domain} now to log in?\n\n` +
+            `OK = open ${domain} · Cancel = run anyway`
+          );
+          if (ok) { openSiteForLogin(domain); return; }
+        }
+      }
+
+      // Pre-flight 2: is the site tab actually OPEN in the browser?
+      // The loop attaches to a live page via Patchright; a cookie alone isn't enough.
+      const platformMap = { 'linkedin.com': 'linkedin', 'eventbrite.com': 'eventbrite', 'instagram.com': 'instagram', 'facebook.com': 'facebook', 'x.com': 'twitter', 'youtube.com': 'youtube' };
+      const platformKey = platformMap[domain] || (domain || '').split('.')[0];
+      if (platformKey) {
         try {
-          const host = new URL(url).hostname.replace('www.', '').split('.')[0];
-          name = host.charAt(0).toUpperCase() + host.slice(1);
-        } catch (_) { name = 'App'; }
+          const tabStatus = await fetch(LOOP_API + '/command', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ platform: platformKey, action: 'status' }),
+          }).then(r => r.json());
+          if (!tabStatus?.result?.ready) {
+            msg.textContent = `Opening ${domain}…`;
+            window.loop?.openPlatform(platformKey);
+            // Wait for tab to load — poll status until ready or timeout (10s)
+            const deadline = Date.now() + 10000;
+            while (Date.now() < deadline) {
+              await new Promise(r => setTimeout(r, 500));
+              const s = await fetch(LOOP_API + '/command', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ platform: platformKey, action: 'status' }),
+              }).then(r => r.json()).catch(() => null);
+              if (s?.result?.ready) break;
+            }
+          }
+        } catch (_) {}
       }
-      closeAddModal();
-      await window.silk.addPlatform(name, url);
+
+      return launchLoop(name);
     }
 
-    document.addEventListener('DOMContentLoaded', loadCustomPlatforms);
-
-    // Generate floating particles
-    const container = document.getElementById('particles');
-    for (let i = 0; i < 20; i++) {
-      const p = document.createElement('div');
-      p.className = 'particle';
-      p.style.left = Math.random() * 100 + '%';
-      p.style.width = p.style.height = (1 + Math.random() * 2) + 'px';
-      p.style.animationDuration = (8 + Math.random() * 14) + 's';
-      p.style.animationDelay = (Math.random() * 12) + 's';
-      p.style.opacity = (0.2 + Math.random() * 0.4).toString();
-      container.appendChild(p);
+    async function launchLoop(name) {
+      const msg = document.getElementById('msg-' + name);
+      await saveLoopConfig(name);
+      if (msg) msg.textContent = 'Starting…';
+      const r = await loopApi('/loop/run', { name });
+      if (msg) msg.textContent = r.ok ? '✓ Started' : `✗ ${r.error}`;
+      loadLoops();
     }
 
-    // Subtle click sound
-    const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    function playClick(freq = 900) {
-      const o = ctx.createOscillator();
-      const g = ctx.createGain();
-      o.connect(g); g.connect(ctx.destination);
-      o.type = 'sine'; o.frequency.value = freq;
-      g.gain.setValueAtTime(0.04, ctx.currentTime);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.1);
-      o.start(); o.stop(ctx.currentTime + 0.1);
+    async function stopLoopRun() {
+      await loopApi('/loop/stop', {});
+      loadLoops();
     }
 
-    document.querySelectorAll('.card:not(.soon)').forEach(card => {
-      card.addEventListener('mouseenter', () => playClick(1100));
-      card.addEventListener('click', () => playClick(880));
-    });
+    // ══ Star field (solar system bg) ══════════════════════════════
+    (function seedStars() {
+      const sf = document.getElementById('star-field');
+      if (!sf) return;
+      for (let i = 0; i < 140; i++) {
+        const s = document.createElement('span');
+        const sz = Math.random() < 0.65 ? 1 : Math.random() < 0.6 ? 1.5 : 2;
+        s.style.cssText = [
+          'position:absolute',
+          'border-radius:50%',
+          'background:white',
+          `width:${sz}px`, `height:${sz}px`,
+          `left:${(Math.random()*100).toFixed(1)}%`,
+          `top:${(Math.random()*100).toFixed(1)}%`,
+          `opacity:${(0.12 + Math.random() * 0.38).toFixed(2)}`,
+          `animation:twinkle ${(3 + Math.random() * 6).toFixed(1)}s ${(Math.random() * 8).toFixed(1)}s ease-in-out infinite`,
+        ].join(';');
+        sf.appendChild(s);
+      }
+    })();
+
+    // Initial load + poll every 5s to reflect run state (no input clobber)
+    loadLoops(true);
+    loadDrafts();
+    setInterval(() => { loadLoops(); loadDrafts(); }, 5000);
   </script>
-
 </body>
 </html>

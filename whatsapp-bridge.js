@@ -1,4 +1,4 @@
-// whatsapp-bridge.js — WhatsApp → Claude → Silk automation bridge
+// whatsapp-bridge.js — WhatsApp → Claude → Agent Loop automation bridge
 // Usage: node whatsapp-bridge.js
 // On first run: scan the QR code with WhatsApp → session saved, auto-reconnects after
 
@@ -20,12 +20,12 @@ const _sentBodies = new Set();
 // Only process messages received AFTER the bridge started — ignore replayed history
 const BRIDGE_START_TS = Math.floor(Date.now() / 1000);
 
-// ── Authorised numbers (only these can control Silk) ──────────────
+// ── Authorised numbers (only these can control Agent Loop) ────────
 // Add your WhatsApp number in international format, e.g. '971501234567@c.us'
 const ALLOWED = (process.env.WHATSAPP_ALLOWED_NUMBERS || '').split(',').map(n => n.trim()).filter(Boolean);
 
-// ── System prompt — tells GPT-4o what Silk can do ─────────────────
-const SYSTEM_PROMPT = `You are the AI brain of Silk — a LinkedIn automation browser.
+// ── System prompt — tells GPT-4o what Agent Loop can do ───────────
+const SYSTEM_PROMPT = `You are the AI brain of Agent Loop — a LinkedIn automation browser.
 You receive WhatsApp messages from the owner and must translate them into one of the following actions.
 
 AVAILABLE ACTIONS (respond with ONLY valid JSON, no markdown):
@@ -34,13 +34,13 @@ AVAILABLE ACTIONS (respond with ONLY valid JSON, no markdown):
 {"action":"post_loop"}
 
 2. Post a single item:
-{"action":"silk_command","command":{"platform":"linkedin","action":"post","payload":{"caption":"TEXT","imagePath":"PATH"}}}
+{"action":"loop_command","command":{"platform":"linkedin","action":"post","payload":{"caption":"TEXT","imagePath":"PATH"}}}
 
 3. Search LinkedIn people:
-{"action":"silk_command","command":{"platform":"linkedin","action":"search","payload":{"query":"KEYWORD"}}}
+{"action":"loop_command","command":{"platform":"linkedin","action":"search","payload":{"query":"KEYWORD"}}}
 
-4. Check Silk/LinkedIn status:
-{"action":"silk_command","command":{"platform":"linkedin","action":"status"}}
+4. Check Agent Loop / LinkedIn status:
+{"action":"loop_command","command":{"platform":"linkedin","action":"status"}}
 
 5. Send connection requests (specify keyword and count):
 {"action":"connect","keyword":"KEYWORD","count":NUMBER,"degree":"2nd"}
@@ -55,8 +55,8 @@ RULES:
 - For greetings or unclear messages, use action "reply"
 - If user asks what you can do, list the available actions in the reply message`;
 
-// ── Send command to Silk HTTP server ──────────────────────────────
-function sendToSilk(command) {
+// ── Send command to Agent Loop HTTP server ────────────────────────
+function sendToLoop(command) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(command);
     const req  = http.request({
@@ -70,11 +70,11 @@ function sendToSilk(command) {
       res.on('data', d => data += d);
       res.on('end', () => {
         try { resolve(JSON.parse(data)); }
-        catch { resolve({ ok: false, error: 'Invalid response from Silk' }); }
+        catch { resolve({ ok: false, error: 'Invalid response from Agent Loop' }); }
       });
     });
     req.on('error', err => reject(err));
-    req.setTimeout(30000, () => { req.destroy(); reject(new Error('Silk timeout')); });
+    req.setTimeout(30000, () => { req.destroy(); reject(new Error('Agent Loop timeout')); });
     req.write(body);
     req.end();
   });
@@ -123,7 +123,7 @@ async function runConnections(keyword, count, degree, replyFn) {
 
   const browser = await chromium.connectOverCDP('http://localhost:9229');
   const page    = browser.contexts().flatMap(c => c.pages()).find(p => p.url().includes('linkedin.com'));
-  if (!page) { await replyFn('❌ LinkedIn not open in Silk.'); return; }
+  if (!page) { await replyFn('❌ LinkedIn not open in Agent Loop.'); return; }
 
   // Navigate to search
   const searchUrl = `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(keyword)}&network=%5B%22${network}%22%5D`;
@@ -244,12 +244,12 @@ async function handleMessage(msg, replyFn) {
       await runConnections(parsed.keyword, parsed.count || 5, parsed.degree || '2nd', replyFn);
       break;
 
-    case 'silk_command':
+    case 'loop_command':
       try {
-        const result = await sendToSilk(parsed.command);
-        replyFn(result.ok ? `✅ Done: ${JSON.stringify(result.result)}` : `❌ Silk error: ${result.error}`);
+        const result = await sendToLoop(parsed.command);
+        replyFn(result.ok ? `✅ Done: ${JSON.stringify(result.result)}` : `❌ Agent Loop error: ${result.error}`);
       } catch (e) {
-        replyFn(`❌ Silk not running: ${e.message}. Start with: npm start`);
+        replyFn(`❌ Agent Loop not running: ${e.message}. Start with: npm start`);
       }
       break;
 
@@ -273,14 +273,14 @@ client.on('qr', async (qr) => {
   qrcode.generate(qr, { small: true });
 
   // Also save as PNG to Desktop so it's easy to scan
-  const qrPath = path.join(os.homedir(), 'Desktop', 'silk-whatsapp-qr.png');
+  const qrPath = path.join(os.homedir(), 'Desktop', 'loop-whatsapp-qr.png');
   await QRCode.toFile(qrPath, qr, { width: 400, margin: 2 }).catch(() => {});
-  console.log(`\n✅ QR saved to Desktop: silk-whatsapp-qr.png`);
+  console.log(`\n✅ QR saved to Desktop: loop-whatsapp-qr.png`);
   console.log('Open WhatsApp → Settings → Linked Devices → Link a Device\n');
 });
 
 client.on('ready', () => {
-  console.log('✅ WhatsApp connected — Silk is ready to receive commands');
+  console.log('✅ WhatsApp connected — Agent Loop is ready to receive commands');
   console.log(`📋 Allowed numbers: ${ALLOWED.length ? ALLOWED.join(', ') : 'ALL (set WHATSAPP_ALLOWED_NUMBERS in .env to restrict)'}`);
 });
 

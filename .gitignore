@@ -1,5 +1,6 @@
 node_modules/
 .env
+.env.*
 session-data/
 *.log
 dist/
@@ -9,3 +10,22 @@ debug-*.js
 *.jpg
 .wwebjs_cache/
 selector-cache.json
+
+# macOS / editor noise
+.DS_Store
+**/.DS_Store
+*.swp
+.vscode/
+.idea/
+
+# Claude Code local state (not project-relevant)
+.claude/
+
+# Per-user loop configs — committed as *.config.example.json templates instead
+loops/*/*.config.json
+!loops/*/*.config.example.json
+
+# Loop runtime artifacts
+loops/*/.*.lock
+logs/
+.loop-attempted-*.json

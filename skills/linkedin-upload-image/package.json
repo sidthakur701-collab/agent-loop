@@ -1,0 +1,6 @@
+{
+  "name": "linkedin-upload-image",
+  "description": "Upload image into LinkedIn composer — 3 strategies, no OS picker",
+  "version": "1.0.0",
+  "main": "index.js"
+}

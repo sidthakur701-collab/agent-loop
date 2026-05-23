@@ -1,0 +1,9 @@
+{
+  "_comment": "Copy this file to eventbrite-date-updater.config.json and fill in your values. The Hub UI writes this file when you Save settings there. orgId is the Eventbrite organization id (from your Keychain entry name).",
+  "orgId":           "",
+  "newDate":         "",
+  "newTime":         "",
+  "eventIds":        [],
+  "speed":           "slow",
+  "maxEventsPerRun": ""
+}

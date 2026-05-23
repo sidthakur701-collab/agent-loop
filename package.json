@@ -1,13 +1,15 @@
 {
-  "name": "tablon-silk",
-  "productName": "Silk",
+  "name": "agent-loop",
+  "productName": "Agent Loop",
   "version": "0.1.0",
-  "description": "Silk — Tablon's AI-powered social media browser",
+  "description": "Agent Loop — Tablon's AI-powered social media browser",
+  "author": "Tablon",
   "main": "main.js",
   "bin": {
-    "silk": "./cli.js"
+    "agent-loop": "./cli.js"
   },
   "scripts": {
+    "prestart": "node scripts/free-ports.js && node scripts/rebrand-app.js",
     "start": "electron .",
     "dev": "electron . --dev",
     "build": "electron-builder --mac --dir",
@@ -30,11 +32,11 @@
     "electron-builder": "^24.13.3"
   },
   "build": {
-    "appId": "com.tablon.silk",
-    "productName": "Silk",
+    "appId": "com.tablon.agent-loop",
+    "productName": "Agent Loop",
     "copyright": "Copyright © 2026 Tablon",
     "mac": {
-      "icon": "silk-dock-icon.png",
+      "icon": "loop.icns",
       "category": "public.app-category.social-networking",
       "target": [
         {
@@ -58,13 +60,15 @@
       "main.js",
       "preload.js",
       "hub-preload.js",
+      "hud-preload.js",
       "splash-preload.js",
       "toolbar-preload.js",
       "logs-preload.js",
       "history-preload.js",
       "src/**",
       "renderer/**",
-      "silk-*.png",
+      "loop-*.png",
+      "loop.icns",
       "session-data/.gitkeep",
       "package.json",
       "!**/.git",

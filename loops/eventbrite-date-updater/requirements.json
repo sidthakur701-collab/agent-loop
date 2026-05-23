@@ -1,0 +1,47 @@
+{
+  "platform": "eventbrite.com",
+  "task":     "change-event-date",
+  "loginVia": "api",
+  "inputs": [
+    {
+      "key":      "newDate",
+      "label":    "New date",
+      "type":     "date",
+      "hint":     "Calendar picker. Required.",
+      "required": true
+    },
+    {
+      "key":      "newTime",
+      "label":    "New time (optional)",
+      "type":     "time",
+      "hint":     "Wall-clock time in each event's own timezone. Leave EMPTY to keep each event's existing time of day.",
+      "required": false
+    },
+    {
+      "key":      "eventIds",
+      "label":    "Events to update",
+      "type":     "eventbrite-events",
+      "hint":     "Fetched live from your Eventbrite organization. Filter by typing, tick events to include.",
+      "required": true
+    },
+    {
+      "key":      "speed",
+      "label":    "Speed between events",
+      "type":     "select",
+      "required": true,
+      "default":  "slow",
+      "options": [
+        { "value": "fast", "label": "Fast — 0 to 5 sec",   "pauseMin": 0,     "pauseMax": 5000  },
+        { "value": "mid",  "label": "Mid — 15 to 30 sec",  "pauseMin": 15000, "pauseMax": 30000 },
+        { "value": "slow", "label": "Slow — 45 to 90 sec", "pauseMin": 45000, "pauseMax": 90000 }
+      ]
+    },
+    {
+      "key":      "maxEventsPerRun",
+      "label":    "Stop after N events (per run)",
+      "type":     "text",
+      "hint":     "Leave empty for no cap.",
+      "required": false
+    }
+  ]
+}

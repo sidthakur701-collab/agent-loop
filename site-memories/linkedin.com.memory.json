@@ -1,0 +1,107 @@
+{
+  "domain": "linkedin.com",
+  "name": "LinkedIn",
+  "version": 13,
+  "description": "LinkedIn is a professional social network used by individuals and businesses to connect, recruit, and grow. Key capabilities: post content on personal or company pages, search and connect with people, send direct messages, post job listings, run ads via Campaign Manager, and manage company pages. Requires login. Common automation use cases: company page posting, connection outreach, job posting, lead generation.",
+  "createdAt": "2026-05-19T00:00:00.000Z",
+  "lastUpdated": "2026-05-21T00:00:00.000Z",
+  "lastVerified": null,
+  "tiny": {
+    "tasks": [
+      {
+        "name": "post-to-company-page",
+        "label": "Post to a company page",
+        "description": "Daily image + caption + tag person — what linkedin-poster does today.",
+        "status": "ready",
+        "path": [
+          {
+            "level": 1,
+            "type": "homepage",
+            "name": "LinkedIn Feed",
+            "url": "https://www.linkedin.com/feed/",
+            "navigateTo": [
+              {
+                "name": "Me dropdown",
+                "selector": "button:text('Me')",
+                "fallback": "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Me')"
+              },
+              {
+                "name": "Company link",
+                "selector": "a[href*='/company/{companyId}/admin/']",
+                "fallback": "[...document.querySelectorAll('a')].find(a => a.href.includes('/company/{companyId}/admin/') && !a.href.includes('notifications'))"
+              }
+            ]
+          },
+          {
+            "level": 2,
+            "type": "page",
+            "name": "Company Admin — Published Posts",
+            "url": "{companyPageUrl}",
+            "note": "Navigate to company admin page"
+          },
+          {
+            "level": 3,
+            "type": "action",
+            "name": "Open composer",
+            "note": "Dismiss any blocking dialogs, then click Create → Start a post",
+            "dismiss": [
+              "button:has-text(\"Discard\")",
+              "button:has-text(\"No thanks\")",
+              "button:has-text(\"Maybe later\")",
+              "button:has-text(\"Not now\")",
+              "button:has-text(\"Skip\")",
+              "button[aria-label=\"Dismiss\"]",
+              "button[aria-label=\"Close\"]",
+              "button[aria-label*=\"dismiss\" i]",
+              "button[aria-label*=\"close\" i]"
+            ],
+            "navigateTo": [
+              {
+                "name": "Create button",
+                "selector": "button:has-text(\"Create\")",
+                "fallback": "[...document.querySelectorAll(\"button\")].find(b => /^\\s*Create\\s*$/.test(b.textContent))",
+                "waitMs": 30000,
+                "delayAfterMs": 2000
+              },
+              {
+                "name": "Start a post",
+                "selector": "a:has-text(\"Start a post\"), [role=\"menuitem\"]:has-text(\"Start a post\")",
+                "fallback": "[...document.querySelectorAll('a, [role=\"menuitem\"]')].find(el => /^\\s*Start a post\\s*$/.test((el.textContent||'').trim()))",
+                "waitMs": 20000,
+                "delayAfterMs": 4000
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "send-connection-request",
+        "label": "Send connection requests",
+        "description": "Search people by keyword + degree, send connect requests in bulk with a daily cap.",
+        "status": "stub",
+        "path": []
+      },
+      {
+        "name": "send-direct-message",
+        "label": "Send direct messages",
+        "description": "Bulk DM a list of LinkedIn profiles with a templated message.",
+        "status": "stub",
+        "path": []
+      },
+      {
+        "name": "engage-with-feed",
+        "label": "Like + comment on feed posts",
+        "description": "Engage with posts matching a hashtag or keyword — like + optional comment.",
+        "status": "stub",
+        "path": []
+      },
+      {
+        "name": "search-list-people",
+        "label": "Search and list people",
+        "description": "Run a People search with filters (degree, location, company), export results as a list.",
+        "status": "stub",
+        "path": []
+      }
+    ]
+  }
+}

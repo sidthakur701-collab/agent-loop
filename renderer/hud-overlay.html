@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Silk HUD</title>
+  <title>Agent Loop HUD</title>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500&display=swap" rel="stylesheet">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -30,9 +30,8 @@
         0 8px 40px rgba(0,0,0,0.6),
         0 0 32px rgba(34,197,94,0.06);
       -webkit-app-region: drag;
-      padding: 0 8px 0 16px;
+      padding: 0 14px 0 16px;
       position: relative;
-      overflow: hidden;
     }
 
     /* subtle green shimmer on top edge */
@@ -151,6 +150,45 @@
     .btn.danger  { color: rgba(248,113,113,0.35); }
     .btn.danger:hover { background: rgba(248,113,113,0.08); color: #f87171; }
     .btn:disabled { opacity: 0.15; cursor: default; pointer-events: none; }
+    .btn.dim  { color: rgba(255,255,255,0.2); }
+    .btn.dim:hover { background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.6); }
+
+    /* ── Minimise button ── */
+    .btn-minimize {
+      width: 26px; height: 26px; border-radius: 50%;
+      border: 1px solid rgba(74,222,128,0.2);
+      outline: none; background: transparent;
+      color: rgba(74,222,128,0.5);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 200; line-height: 1;
+      font-family: -apple-system, sans-serif;
+      transition: background 0.18s, color 0.18s, border-color 0.18s;
+      margin-left: 6px;
+      flex-shrink: 0;
+      -webkit-app-region: no-drag;
+    }
+    .btn-minimize:hover {
+      background: rgba(74,222,128,0.1);
+      color: rgba(74,222,128,1);
+      border-color: rgba(74,222,128,0.5);
+    }
+
+    /* ── Minimized pill ── */
+    .pill {
+      display: none;
+      width: 40px; height: 40px;
+      background: rgba(6,14,4,0.93);
+      border: 1px solid rgba(74,222,128,0.28);
+      border-radius: 50%;
+      align-items: center; justify-content: center;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.6), 0 0 16px rgba(34,197,94,0.1);
+      color: rgba(74,222,128,0.75);
+    }
+    .pill svg { display: block; }
+    .pill:hover { border-color: rgba(74,222,128,0.6); }
 
     /* ── Progress bar ── */
     .progress-wrap {
@@ -169,13 +207,14 @@
   </style>
 </head>
 <body>
-  <div class="capsule">
+  <!-- Full capsule -->
+  <div class="capsule" id="capsule">
     <div class="dot-wrap"><div class="dot idle" id="dot"></div></div>
 
     <div class="div"></div>
 
     <div class="info">
-      <div class="person" id="person">Silk ready</div>
+      <div class="person" id="person">Agent Loop ready</div>
       <div class="step"   id="step">Waiting to start</div>
     </div>
 
@@ -183,7 +222,7 @@
 
     <div class="timer-wrap">
       <div class="timer idle" id="timer">--:--</div>
-      <div class="timer-label" id="timer-label">elapsed</div>
+      <div class="timer-label" id="timer-label">—</div>
     </div>
 
     <div class="div"></div>
@@ -197,9 +236,7 @@
       <button class="btn" id="btn-pause" title="Pause" onclick="ctrl('pause')" disabled>
         <svg width="9" height="11" viewBox="0 0 9 11" fill="currentColor"><rect x="0" y="0" width="3" height="11" rx="1"/><rect x="6" y="0" width="3" height="11" rx="1"/></svg>
       </button>
-      <button class="btn danger" id="btn-stop" title="Stop" onclick="ctrl('stop')" disabled>
-        <svg width="9" height="9" viewBox="0 0 9 9" fill="currentColor"><rect width="9" height="9" rx="1.5"/></svg>
-      </button>
+      <button class="btn-minimize" title="Minimise to Agent Loop corner" onclick="minimiseHUD()">–</button>
     </div>
 
     <div class="progress-wrap">
@@ -207,9 +244,26 @@
     </div>
   </div>
 
+
   <script>
     let timerInterval = null;
+    let autoIdleTimer = null;
     let state = 'idle';
+
+    // Auto-reset to idle if no HUD updates arrive for 4 minutes (catches dead post-loop)
+    function armAutoIdle(ms) {
+      clearTimeout(autoIdleTimer);
+      autoIdleTimer = setTimeout(() => {
+        if (state !== 'idle') {
+          state = 'idle'; setDot('idle'); setTimerColor('idle');
+          stopTimer(); setTimer('--:--', '—');
+          document.getElementById('person').textContent = 'Agent Loop ready';
+          document.getElementById('step').textContent   = 'Waiting to start';
+          document.getElementById('btn-start').disabled = false;
+          document.getElementById('btn-pause').disabled = true;
+        }
+      }, ms);
+    }
 
     function pad(n) { return String(Math.floor(Math.abs(n))).padStart(2, '0'); }
     function fmt(s)  { return `${pad(s / 60)}:${pad(s % 60)}`; }
@@ -244,7 +298,7 @@
       if (rem <= 0) return;
       timerInterval = setInterval(() => {
         rem--;
-        if (rem <= 0) { stopTimer(); setTimer('--:--', '—'); }
+        if (rem <= 0) { stopTimer(); setTimer('00:00', label || '—'); }
         else           setTimer(fmt(rem), label || '—');
       }, 1000);
     }
@@ -266,7 +320,6 @@
       setDot('live'); setTimerColor('live');
       document.getElementById('btn-start').disabled = true;
       document.getElementById('btn-pause').disabled = false;
-      document.getElementById('btn-stop').disabled  = false;
     }
 
     function setPauseIcon(isResume) {
@@ -287,28 +340,28 @@
       }
 
       if (type === 'start') {
-        goLive();
+        goLive(); armAutoIdle(4 * 60 * 1000);
         document.getElementById('person').textContent = person || 'Starting...';
         document.getElementById('step').textContent   = step   || '—';
-        stopTimer(); setTimer('--:--', '—');
+        startStepTimer(step);
       }
 
       if (type === 'step') {
-        goLive();
+        goLive(); armAutoIdle(4 * 60 * 1000);
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || '—';
         startStepTimer(step);
       }
 
       if (type === 'countdown') {
-        goLive();
+        goLive(); armAutoIdle(4 * 60 * 1000);
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || '—';
         startCountdown(countdown, data.label || '—');
       }
 
       if (type === 'pause_between') {
-        goLive();
+        goLive(); armAutoIdle((countdown || 30) * 1000 + 60 * 1000);
         document.getElementById('person').textContent = person || '—';
         document.getElementById('step').textContent   = step   || 'Waiting before next post';
         startCountdown(countdown || 30, 'next action');
@@ -316,6 +369,7 @@
 
       if (type === 'paused') {
         state = 'paused'; setDot('paused'); setTimerColor('paused');
+        armAutoIdle(30 * 60 * 1000); // 30 min — user may come back
         stopTimer(); setTimer('--:--', 'paused');
         document.getElementById('step').textContent = 'Paused by you';
         setPauseIcon(true);
@@ -333,20 +387,20 @@
         setTimeout(() => {
           document.getElementById('person').style.color = '';
           if (state === 'idle') {
-            document.getElementById('person').textContent = 'Silk ready';
+            document.getElementById('person').textContent = 'Agent Loop ready';
             document.getElementById('step').textContent   = 'Waiting to start';
           }
         }, 4000);
       }
 
       if (type === 'done' || type === 'stopped') {
+        clearTimeout(autoIdleTimer);
         state = 'idle'; setDot('idle'); setTimerColor('idle');
         stopTimer(); setTimer('--:--', '—');
         document.getElementById('person').textContent    = type === 'done' ? '✓ All done!' : 'Stopped';
         document.getElementById('step').textContent      = `${posted || 0} posted today`;
         document.getElementById('btn-start').disabled    = false;
         document.getElementById('btn-pause').disabled    = true;
-        document.getElementById('btn-stop').disabled     = true;
         if (type === 'done') document.getElementById('progress').style.width = '100%';
       }
     });
@@ -355,6 +409,12 @@
       if (action === 'pause' && state === 'paused') action = 'resume';
       window.hud.control(action);
     }
+
+    function minimiseHUD() {
+      document.getElementById('capsule').style.display = 'none';
+      window.hud.minimize(); // main hides the HUD window + injects + into Loop page
+    }
+
   </script>
 </body>
 </html>

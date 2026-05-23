@@ -1,0 +1,11 @@
+{
+  "_comment": "Per-user Eventbrite settings. Copy this to ~/Library/Application Support/Agent Loop/eventbrite.json on macOS (chmod 600). The file lives OUTSIDE the repo so secrets stay personal.",
+  "_keychain_setup": "For each org, add a Generic Password entry in macOS Keychain Access with Name=<keychainService below>, Account=anything, Password=<your Eventbrite private token>. Then list the org here. Or just add the keychain entry — the app auto-discovers any service matching *_EVENTBRITE_ACCOUNT_<digits> on startup.",
+  "orgs": [
+    {
+      "label":           "Community",
+      "keychainService": "COMMUNITY_EVENTBRITE_ACCOUNT_REPLACE_WITH_ORG_ID",
+      "orgId":           "REPLACE_WITH_ORG_ID"
+    }
+  ]
+}

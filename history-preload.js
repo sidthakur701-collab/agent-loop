@@ -1,5 +1,5 @@
 const { contextBridge, ipcRenderer } = require('electron');
-contextBridge.exposeInMainWorld('silkHistory', {
+contextBridge.exposeInMainWorld('loopHistory', {
   getHistory:   () => ipcRenderer.invoke('get-history'),
   clearHistory: () => ipcRenderer.invoke('clear-history'),
   openUrl:      (url) => ipcRenderer.send('history-open-url', url),

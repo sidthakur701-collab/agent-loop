@@ -1,0 +1,37 @@
+{
+  "_note": "Quarantined 2026-05-21. Extracted from site-memories/linkedin.com.memory.json. Neither block was read by any loop, skill, or executor — only their counts surfaced in the hub Memory card. Kept here in case we ever want to reintroduce a sitemap or per-page selector inventory.",
+  "domain": "linkedin.com",
+  "quarantinedAt": "2026-05-21T00:00:00.000Z",
+  "basic": {
+    "pages": [
+      { "name": "LinkedIn Feed", "url": "https://www.linkedin.com/feed/" },
+      { "name": "Company Admin", "url": "https://www.linkedin.com/company/{companyId}/admin/", "pattern": true, "linkedFrom": "Me dropdown → company name" },
+      { "name": "Company Admin — Published Posts", "url": "https://www.linkedin.com/company/{companyId}/admin/page-posts/published/", "pattern": true, "linkedFrom": "Company Admin sidebar" },
+      { "name": "People Search", "url": "https://www.linkedin.com/search/results/people/", "linkedFrom": "Search bar → People filter" },
+      { "name": "Messaging", "url": "https://www.linkedin.com/messaging/", "linkedFrom": "Top nav messaging icon" },
+      { "name": "Jobs", "url": "https://www.linkedin.com/jobs/", "linkedFrom": "Top nav Jobs icon" },
+      { "name": "Profile Page", "url": "https://www.linkedin.com/in/{slug}/", "pattern": true, "linkedFrom": "Search results, connections list, messaging" },
+      { "name": "Notifications", "url": "https://www.linkedin.com/notifications/", "linkedFrom": "Top nav notifications bell" },
+      { "name": "My Network", "url": "https://www.linkedin.com/mynetwork/", "linkedFrom": "Top nav My Network" }
+    ]
+  },
+  "extended": {
+    "pages": {
+      "https://www.linkedin.com/company/{companyId}/admin/page-posts/published/": {
+        "pattern": true,
+        "elements": [
+          { "name": "Create", "selector": "button:has-text('Create')" },
+          { "name": "Dismiss", "selector": "button[aria-label='Dismiss'], button:has-text('Dismiss')" },
+          { "name": "Discard", "selector": "button:has-text('Discard')" },
+          { "name": "Start a post", "selector": "span:text('Start a post')", "fallback": "[...document.querySelectorAll('span')].find(s => s.textContent.trim() === 'Start a post')" },
+          { "name": "Add media", "selector": "button[aria-label*='Add media'], button[aria-label*='photo or video'], button[aria-label*='Add a photo']" },
+          { "name": "File input", "selector": "#media-editor-file-selector__file-input" },
+          { "name": "Tag", "selector": "button:has-text('Tag')" },
+          { "name": "Next", "selector": "button[name='Next'], button:has-text('Next')" },
+          { "name": "Caption editor", "selector": ".ql-editor[contenteditable='true'], div[data-placeholder][contenteditable='true']" },
+          { "name": "Post", "selector": "button[name='Post']" }
+        ]
+      }
+    }
+  }
+}

@@ -1,4 +1,4 @@
-// Playwright bridge — connects Patchright to Silk's Electron LinkedIn window via CDP
+// Playwright bridge — connects Patchright to Agent Loop's LinkedIn window via CDP
 const { chromium } = require('patchright');
 
 let _browser = null;
@@ -12,11 +12,11 @@ async function getBrowser() {
     _browser.on('disconnected', () => { _browser = null; _connected = false; });
     return _browser;
   } catch (err) {
-    throw new Error(`Patchright CDP connection failed: ${err.message}. Is Silk running?`);
+    throw new Error(`Patchright CDP connection failed: ${err.message}. Is Agent Loop running?`);
   }
 }
 
-// Get the LinkedIn page from the Electron browser
+// Get the LinkedIn page from the Agent Loop browser
 async function getLinkedInPage() {
   const browser = await getBrowser();
   const contexts = browser.contexts();
@@ -25,7 +25,7 @@ async function getLinkedInPage() {
     const page = pages.find(p => p.url().includes('linkedin.com'));
     if (page) return page;
   }
-  throw new Error('LinkedIn page not found. Open LinkedIn in Silk first.');
+  throw new Error('LinkedIn page not found. Open LinkedIn in Agent Loop first.');
 }
 
 // Get any page by URL pattern

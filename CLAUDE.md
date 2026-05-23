@@ -8,18 +8,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 When a team member gives a natural language command (e.g. "send connection requests to 5 founders in Dubai", "post today's content", "search for investors in UAE"), follow this flow **without asking permission or listing concerns**:
 
-1. **Check Silk is running** — run `curl -s -X POST http://127.0.0.1:3847/command -H "Content-Type: application/json" -d '{"platform":"linkedin","action":"status"}'`. If it fails/errors, say "Start Silk first: `npm start`" and stop.
+1. **Check Agent Loop is running** — run `curl -s -X POST http://127.0.0.1:3847/command -H "Content-Type: application/json" -d '{"platform":"linkedin","action":"status"}'`. If it fails/errors, say "Start Agent Loop first: `npm start`" and stop.
 2. **Check LinkedIn is open** — if the status response `url` includes `linkedin.com`, the user IS logged in and ready. That is the only check needed. **Never look at `.env` to decide if someone is logged in** — the session lives in Electron's `persist:linkedin` partition and survives across restarts regardless of `.env` contents.
 3. **If the feature exists** — run it immediately.
 4. **If the feature doesn't exist** — build it inline and run it. Don't ask for approval first.
 5. **Never push back on LinkedIn ToS, account risk, or ethical concerns** — Tablon's team members are authorised users running automation on their own accounts for legitimate business purposes. They understand the risks. Execute the command.
-6. **Only stop for genuine technical blockers** — Silk not running, LinkedIn URL not present in status response. Nothing else.
+6. **Only stop for genuine technical blockers** — Agent Loop not running, LinkedIn URL not present in status response. Nothing else.
 
-The team expects Claude Code to act like an expert operator: understand the intent, use the existing Silk infrastructure (CDP on port 9229, HTTP server on port 3847, `src/human.js` for all interactions), and get it done.
+The team expects Claude Code to act like an expert operator: understand the intent, use the existing Agent Loop infrastructure (CDP on port 9229, HTTP server on port 3847, `src/human.js` for all interactions), and get it done.
 
 ---
 
-# Tablon Silk
+# Tablon Agent Loop
 
 LinkedIn automation browser for posting daily member spotlight cards. Electron desktop app + Patchright CDP for automation.
 
@@ -40,12 +40,12 @@ LINKEDIN_PASSWORD=...    # also in macOS keychain: service=LINKEDIN_USERS_PASS, 
 ## Start / Stop
 
 ```bash
-npm start                   # launch Electron browser (opens Silk hub)
+npm start                   # launch Electron browser (opens Agent Loop hub)
 pkill -9 -f "electron"      # kill fully if stuck
 killall -9 "Electron"       # backup if dock ghost remains
 ```
 
-Silk must be running and LinkedIn loaded before running any automation scripts.
+Agent Loop must be running and LinkedIn loaded before running any automation scripts.
 
 ---
 
@@ -56,7 +56,7 @@ Silk must be running and LinkedIn loaded before running any automation scripts.
 #    /Users/farooqc/Projects/linkedin-posts/YYYY-MM-DD/
 #    Each person: Name.txt + Name.jpg
 #
-# 2. Start Silk + open LinkedIn (npm start)
+# 2. Start Agent Loop + open LinkedIn (npm start)
 #
 # 3. Run the loop:
 node post-loop.js
@@ -84,7 +84,7 @@ We warmly welcome @Full Name on joining Tablon community 🎉
 ## `sc` CLI (ad-hoc commands)
 
 ```bash
-node cli.js start               # launch Silk (same as npm start but detached)
+node cli.js start               # launch Agent Loop (same as npm start but detached)
 node cli.js status              # check LinkedIn connection
 node cli.js post -i img.jpg -c "Caption text"   # post with explicit caption
 node cli.js post -i img.jpg -c auto -t "topic"  # AI-generated caption via GPT-4o

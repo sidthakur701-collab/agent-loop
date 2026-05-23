@@ -5,7 +5,7 @@ const fs = require('fs');
 /**
  * Build and set the native macOS application menu.
  *
- * @param {Electron.App}            appInstance        – the Electron app object
+ * @param {Electron.App}            appInstance        – the Agent Loop app object
  * @param {Object}                  windows            – shared { linkedin, instagram, … } BrowserWindow map
  * @param {Function}                openLogViewer      – callback that opens the singleton log-viewer window
  * @param {Function}                openHistoryPanel   – callback that opens the singleton history panel
@@ -14,7 +14,7 @@ const fs = require('fs');
 module.exports = function buildMenu(appInstance, windows, openLogViewer, openHistoryPanel, openShortcutsPanel) {
   // Read version + description from package.json once
   let pkgVersion = '0.1.0';
-  let pkgDescription = 'Silk — Tablon\'s AI-powered social media browser';
+  let pkgDescription = 'Agent Loop — Tablon\'s AI-powered social media browser';
   try {
     const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'package.json'), 'utf8'));
     if (pkg.version)     pkgVersion     = pkg.version;
@@ -22,17 +22,17 @@ module.exports = function buildMenu(appInstance, windows, openLogViewer, openHis
   } catch (_) {}
 
   const template = [
-    // ── Silk (app menu) ───────────────────────────────────────────
+    // ── Agent Loop (app menu) ─────────────────────────────────────
     {
-      label: 'Silk',
+      label: 'Agent Loop',
       submenu: [
         {
-          label: 'About Silk',
+          label: 'About Agent Loop',
           click() {
             dialog.showMessageBox({
               type: 'none',
-              title: 'About Silk',
-              message: 'Silk',
+              title: 'About Agent Loop',
+              message: 'Agent Loop',
               detail: `Version ${pkgVersion}\n\n${pkgDescription}\n\nBy Tablon`,
               buttons: ['OK'],
             });
@@ -46,11 +46,11 @@ module.exports = function buildMenu(appInstance, windows, openLogViewer, openHis
           click() {},
         },
         { type: 'separator' },
-        { role: 'hide',      label: 'Hide Silk' },
+        { role: 'hide',      label: 'Hide Agent Loop' },
         { role: 'hideOthers' },
         { role: 'unhide',    label: 'Show All' },
         { type: 'separator' },
-        { role: 'quit',      label: 'Quit Silk' },
+        { role: 'quit',      label: 'Quit Agent Loop' },
       ],
     },
 
@@ -71,11 +71,11 @@ module.exports = function buildMenu(appInstance, windows, openLogViewer, openHis
               // the same IPC the hub uses — but since we're already in the main process
               // we can require and call directly via the shared windows map.
               // We replicate the minimum needed here to avoid circular requires.
-              const iconPath = path.join(__dirname, '..', 'silk-dock-icon.png');
+              const iconPath = path.join(__dirname, '..', 'loop-dock-icon.png');
               const win = new BrowserWindow({
                 width: 1360,
                 height: 900,
-                title: 'Silk — LinkedIn',
+                title: 'Agent Loop — LinkedIn',
                 icon: iconPath,
                 titleBarStyle: 'hiddenInset',
                 backgroundColor: '#080d05',
@@ -182,7 +182,7 @@ module.exports = function buildMenu(appInstance, windows, openLogViewer, openHis
         },
         { type: 'separator' },
         {
-          label: 'Silk Documentation',
+          label: 'Agent Loop Documentation',
           enabled: false, // noop for now
           click() {},
         },

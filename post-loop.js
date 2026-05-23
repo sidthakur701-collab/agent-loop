@@ -6,6 +6,7 @@ const selectorStore= require('./src/selector-store');
 const log          = require('./src/logger');
 const fs   = require('fs');
 const path = require('path');
+const { execSync } = require('child_process');
 
 const LOG_FILE      = path.join(__dirname, 'posted-log.json');
 const POSTS_ROOT    = process.env.POSTS_ROOT || path.join(require('os').homedir(), 'Projects', 'linkedin-posts');
@@ -13,6 +14,19 @@ const STEP_TIMEOUT  = 20000; // 20s per element wait — skip person if exceeded
 
 const MAX_CONSECUTIVE_FAILS = 3;  // stop loop if 3 in a row fail
 const MAX_TOTAL_SKIPS       = 6;  // stop loop if total skips hit this
+
+// ── macOS notification ─────────────────────────────────────────────
+function notify(title, message) {
+  try {
+    const safe = (s) => s.replace(/"/g, '\\"').replace(/'/g, "'").slice(0, 100);
+    execSync(`osascript -e 'display notification "${safe(message)}" with title "${safe(title)}"'`);
+  } catch (_) {}
+}
+
+// ── CDP blip detection ─────────────────────────────────────────────
+function isCDPBlip(err) {
+  return /Target page|context or browser has been closed|Execution context was destroyed|net::ERR|cdp/i.test(err?.message || '');
+}
 
 // Persist attempted set to disk so restarts don't retry failed people
 const today = new Date().toISOString().slice(0, 10);
@@ -56,9 +70,13 @@ function loadLog() {
 }
 // Match by slug — immune to URL noise, UTM params, skipRedirect, etc.
 function isPosted(url) {
-  const slug = extractSlug(url);
-  if (!slug) return false;
-  return loadLog().posted.some(p => extractSlug(p.url) === slug);
+  const slug    = extractSlug(url);
+  const normUrl = normalizeUrl(url);
+  return loadLog().posted.some(p => {
+    if (slug && extractSlug(p.url) === slug) return true;       // person /in/ URL match
+    if (!slug && normalizeUrl(p.url) === normUrl) return true;  // company or other URL match
+    return false;
+  });
 }
 function markPosted(url, name, folder, verified = true) {
   const postedData = loadLog();
@@ -80,6 +98,66 @@ async function hudUpdate(payload) {
   await sendCommand({ platform: 'linkedin', action: 'hud_update', payload: {
     ...payload, posted: _hudPosted, total: _hudTotal,
   }}).catch(() => {});
+  // Mirror status into an in-page banner so the user has visibility even
+  // when the HUD window can't render (e.g., macOS accessory activation policy).
+  if (_currentPage) {
+    pageBanner(_currentPage, payload).catch(() => {});
+  }
+}
+
+// In-page status banner — injected as a floating div in the top-right of the
+// LinkedIn page. Works regardless of macOS activation policy because it lives
+// inside LinkedIn's DOM, not as a separate Electron window.
+let _currentPage = null;
+async function pageBanner(page, payload) {
+  try {
+    await page.evaluate((data) => {
+      let el = document.getElementById('loop-status-banner');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'loop-status-banner';
+        el.style.cssText = [
+          'position:fixed', 'top:80px', 'right:16px', 'z-index:2147483647',
+          'background:rgba(8,13,5,0.92)', 'color:#c5f37a',
+          'padding:10px 14px', 'border-radius:10px',
+          'font:13px -apple-system,BlinkMacSystemFont,sans-serif',
+          'box-shadow:0 4px 16px rgba(0,0,0,0.4)',
+          'min-width:240px', 'max-width:300px',
+          'border:1px solid rgba(120,200,90,0.25)',
+          'backdrop-filter:blur(10px)',
+          '-webkit-backdrop-filter:blur(10px)',
+          'pointer-events:none'
+        ].join(';') + ';';
+        document.body.appendChild(el);
+      }
+      const { type, person, step, posted, total, countdown, label } = data || {};
+      let lines = [];
+      const head = total ? `Agent Loop · ${posted || 0}/${total}` : 'Agent Loop';
+      lines.push(`<div style="opacity:0.55;font-size:11px;letter-spacing:0.3px">${head}</div>`);
+      if (person) lines.push(`<div style="font-weight:600;margin-top:2px">${person}</div>`);
+      if (step) lines.push(`<div style="margin-top:2px;opacity:0.85">${step}</div>`);
+      if (type === 'pause_between') {
+        lines.push(`<div data-loop-cd="${countdown || 0}" style="margin-top:4px;opacity:0.7;font-variant-numeric:tabular-nums">Next post in: ${countdown || 0}s</div>`);
+      } else if (type === 'countdown') {
+        lines.push(`<div data-loop-cd="${countdown || 0}" style="margin-top:4px;opacity:0.7;font-variant-numeric:tabular-nums">${label || '⏳'}: ${countdown || 0}s</div>`);
+      } else if (type === 'paused') {
+        lines.push(`<div style="margin-top:4px;color:#ffb86c">⏸ paused</div>`);
+      }
+      el.innerHTML = lines.join('');
+      // Live decrement of countdown without round-trips
+      if (window.__loopCDInterval) clearInterval(window.__loopCDInterval);
+      const cdEl = el.querySelector('[data-loop-cd]');
+      if (cdEl) {
+        let n = parseInt(cdEl.getAttribute('data-loop-cd'), 10) || 0;
+        window.__loopCDInterval = setInterval(() => {
+          n = Math.max(0, n - 1);
+          cdEl.setAttribute('data-loop-cd', String(n));
+          cdEl.textContent = cdEl.textContent.replace(/[0-9]+s/, n + 's');
+          if (n === 0) clearInterval(window.__loopCDInterval);
+        }, 1000);
+      }
+    }, payload);
+  } catch (_) {}
 }
 
 async function checkLoopControl(page, stepLabel = '') {
@@ -109,7 +187,7 @@ async function checkLoopControl(page, stepLabel = '') {
   }
 }
 
-// ── HTTP helper — talks to Electron command server ────────────────
+// ── HTTP helper — talks to Loop command server ──────────────────
 async function sendCommand(cmd) {
   try {
     const res = await fetch('http://127.0.0.1:3847/command', {
@@ -131,9 +209,9 @@ async function initCursorRef() {
 
 async function showPauseBanner(page, msg) {
   await page.evaluate((m) => {
-    if (document.getElementById('silk-pause-banner')) return;
+    if (document.getElementById('loop-pause-banner')) return;
     const b = document.createElement('div');
-    b.id = 'silk-pause-banner';
+    b.id = 'loop-pause-banner';
     b.style.cssText = [
       'position:fixed', 'top:0', 'left:0', 'right:0', 'z-index:2147483647',
       'background:#e8470a', 'color:#fff', 'padding:14px 20px',
@@ -146,32 +224,44 @@ async function showPauseBanner(page, msg) {
 }
 
 async function hidePauseBanner(page) {
-  await page.evaluate(() => document.getElementById('silk-pause-banner')?.remove()).catch(() => {});
+  await page.evaluate(() => document.getElementById('loop-pause-banner')?.remove()).catch(() => {});
 }
 
 async function checkCursorGuard(page) {
+  // Disabled — the cursor-position reporting via sendInputEvent on macOS
+  // unavoidably moves the OS cursor for Bezier paths, so this guard fires
+  // false positives during normal automation. The pause banner annoys the
+  // user more than it protects. If we need this back, switch to pure CDP
+  // Input.dispatchMouseEvent in human.js first (no OS cursor movement).
+  return;
   try {
-    const r = await sendCommand({ platform: 'linkedin', action: 'cursor_status' });
-    if (!r.ok || !r.result?.cursor) return;
-    const { x, y } = r.result.cursor;
-    const b = r.result.bounds;
+    const r1 = await sendCommand({ platform: 'linkedin', action: 'cursor_status' });
+    if (!r1.ok || !r1.result?.cursor) return;
+    const { x: x1, y: y1 } = r1.result.cursor;
+    const b = r1.result.bounds;
 
-    // If cursor is outside the Silk window the user is in another app — no interference possible.
-    // Update reference so we don't fire when they return, then bail.
-    if (b && (x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height)) {
-      _cursorRefX = x; _cursorRefY = y;
-      return;
-    }
+    // Cursor outside Loop → user is in another app, can't interfere.
+    if (b && (x1 < b.x || x1 > b.x + b.width || y1 < b.y || y1 > b.y + b.height)) return;
 
-    const refX = _cursorRefX;
-    const refY = _cursorRefY;
+    await human.delay(800, 800);
+    const r2 = await sendCommand({ platform: 'linkedin', action: 'cursor_status' });
+    if (!r2.ok || !r2.result?.cursor) return;
+    const { x: x2, y: y2 } = r2.result.cursor;
 
-    if (refX === null) { _cursorRefX = x; _cursorRefY = y; return; }
+    const moved = Math.hypot(x2 - x1, y2 - y1);
+    if (moved < 150) return; // cursor at rest → no user activity. 150px in 800ms
+                              // filters Bezier-path tail movements and trackpad jitter;
+                              // only deliberate user mouse-drag clears this threshold.
 
-    const moved = Math.hypot(x - refX, y - refY);
-    if (moved < 60) { _cursorRefX = x; _cursorRefY = y; return; } // normal drift
+    // Confirm by sampling AGAIN — user activity should persist, transient blips shouldn't
+    await human.delay(400, 400);
+    const r3 = await sendCommand({ platform: 'linkedin', action: 'cursor_status' });
+    if (!r3.ok || !r3.result?.cursor) return;
+    const { x: x3, y: y3 } = r3.result.cursor;
+    const moved2 = Math.hypot(x3 - x2, y3 - y2);
+    if (moved2 < 80) return; // user stopped moving — was probably a momentary blip
 
-    log.warn(`[cursor] User moved mouse ${Math.round(moved)}px — pausing`);
+    log.warn(`[cursor] User moving mouse (${Math.round(moved)}px + ${Math.round(moved2)}px sustained) — pausing`);
     await showPauseBanner(page, '⏸  Automation paused — keep your mouse still to resume');
 
     // Wait until cursor stays still for 2 seconds
@@ -263,10 +353,38 @@ function getNextPerson(attempted = new Set()) {
   return null;
 }
 
+// ── Click Discard on "Save this post as a draft?" dialog ─────────
+// Called proactively at every stage — browser can reopen and land on this dialog.
+async function discardDraftDialog(page, timeoutMs = 2000) {
+  // Try locator first (Playwright-aware)
+  const btn = page.locator('button').filter({ hasText: /^Discard$/ }).first();
+  if (await btn.isVisible({ timeout: timeoutMs }).catch(() => false)) {
+    await human.clickLocatorPage(page, btn).catch(() => {});
+    await human.delay(800, 1200);
+    log.info('[reset] Discarded open draft');
+    return true;
+  }
+  // Fallback: direct DOM click (catches cases where locator context misses the element)
+  const clicked = await page.evaluate(() => {
+    const b = [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Discard');
+    if (b) { b.click(); return true; }
+    return false;
+  }).catch(() => false);
+  if (clicked) {
+    await human.delay(800, 1200);
+    log.info('[reset] Discarded open draft (DOM fallback)');
+    return true;
+  }
+  return false;
+}
+
 // ── Escape any open dialog/modal ──────────────────────────────────
 async function escapeOut(page) {
-  // Click "Dismiss" if LinkedIn is showing a post-share confirmation overlay
-  // (appears with ?share=true — blocks the composer from opening cleanly)
+  // 1. "Save this post as a draft?" may already be showing (browser reopened, or
+  //    automation pressed Escape earlier). Click Discard immediately if visible.
+  await discardDraftDialog(page, 1500);
+
+  // 2. Click "Dismiss" if LinkedIn is showing a post-share confirmation overlay
   const dismissBtn = page.getByRole('button', { name: 'Dismiss' }).first();
   if (await dismissBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
     await human.clickLocatorPage(page, dismissBtn).catch(() => {});
@@ -274,16 +392,82 @@ async function escapeOut(page) {
     log.info('[reset] Dismissed share confirmation');
   }
 
-  // First Escape — may open "Save draft / Discard?" dialog on open composer
+  // 3. Press Escape — may open "Save draft / Discard?" dialog on open composer
   try { await page.keyboard.press('Escape'); await human.delay(800, 1200); } catch (_) {}
-  // If "Discard" button appeared → click it (removes the draft, closes composer)
-  const discardBtn = page.getByRole('button', { name: 'Discard' }).first();
-  if (await discardBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
-    await human.clickLocatorPage(page, discardBtn).catch(() => {});
-    await human.delay(800, 1200);
-    log.info('[reset] Discarded open draft');
-  } else {
+
+  // 4. Click Discard if dialog appeared from the Escape press
+  const discarded = await discardDraftDialog(page, 2000);
+  if (!discarded) {
+    // No draft dialog — press Escape one more time to close any remaining overlay
     try { await page.keyboard.press('Escape'); await human.delay(400, 700); } catch (_) {}
+  }
+}
+
+// ── One-time click-based navigation: home → Me dropdown → Tablon Community → Posts ─
+// LinkedIn's bot detection treats rapid programmatic URL navigation as a signal.
+// We do this once at loop start; subsequent posts stay on the admin page and just
+// click Create again, mimicking how a human admin works.
+async function navigateToAdminViaClicks(page) {
+  log.info('[nav] Click-based navigation to Tablon admin page');
+  const url = page.url();
+
+  // Case A: already on Tablon admin area — done. The Create button is present
+  // on /admin/dashboard/, /admin/page-posts/, and other admin sub-pages.
+  if (url.includes('/company/31243157/admin/')) {
+    log.info('[nav] Already in admin area — skipping nav');
+    await dismissShareBannerIfPresent(page);
+    return;
+  }
+
+  // Case C: cold start — not in admin, not on /feed/. One-time direct nav to /feed/
+  // (this only happens on first ever invocation of the loop per session).
+  if (!url.includes('linkedin.com/feed')) {
+    log.info('[nav] Going to LinkedIn home first (one-time cold start)');
+    await page.evaluate(() => { window.location.replace('https://www.linkedin.com/feed/'); }).catch(() => {});
+    await human.delay(5000, 7000);
+  }
+  await human.delay(2500, 4000);
+
+  // 1. Click Me dropdown
+  const meDropdown = page.locator(
+    'button.global-nav__primary-link-me-menu-trigger, ' +
+    '[data-control-name="nav.settings_me"], ' +
+    'header button[aria-label*="Me" i], ' +
+    '.global-nav__me button'
+  ).first();
+  await safeStep('me-dropdown-visible', () => meDropdown.waitFor({ state: 'visible', timeout: 10000 }));
+  await human.delay(1000, 2000);
+  await human.clickLocatorPage(page, meDropdown);
+  log.success('[nav] ✅ Clicked Me dropdown');
+  await human.delay(2500, 4000);
+
+  // 2. Click Tablon Community
+  const tablonLink = page.locator('a[href*="/company/31243157"]').first();
+  await safeStep('tablon-link-visible', () => tablonLink.waitFor({ state: 'visible', timeout: 10000 }));
+  await human.delay(1000, 2000);
+  await human.clickLocatorPage(page, tablonLink);
+  log.success('[nav] ✅ Clicked Tablon Community');
+  await human.delay(6000, 9000);
+
+  if (!page.url().includes('/company/31243157')) {
+    throw new Error(`Click nav failed — landed on ${page.url()}`);
+  }
+  log.success(`[nav] Landed: ${page.url()}`);
+}
+
+// ── Dismiss the ?share=true overlay that LinkedIn shows after each post ─
+async function dismissShareBannerIfPresent(page) {
+  if (!page.url().includes('share=true')) return;
+  log.info('[share] dismissing share banner');
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!page.url().includes('share=true')) break;
+    const dismissBtn = page.getByRole('button', { name: 'Dismiss' }).first();
+    if (await dismissBtn.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await human.clickLocatorPage(page, dismissBtn).catch(() => {});
+      await human.delay(2000, 3000);
+    } else {
+      await human.delay(1500, 2500);
+    }
   }
 }
 
@@ -298,6 +482,24 @@ async function resetToAdminPage(page) {
   // 2. Now go to admin page
   await page.evaluate((url) => { window.location.replace(url); }, adminUrl).catch(() => {});
   await human.delay(5000, 7000);
+
+  // Post-nav guard: LinkedIn's SPA re-adds ?share=true every time the admin page loads
+  // after a recent post. Dismiss it HERE (on the freshly-loaded admin page) rather than
+  // re-navigating — repeated navigations just trigger it again.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (!page.url().includes('share=true')) break;
+    log.warn(`[reset] ?share=true on admin page (attempt ${attempt + 1}) — dismissing`);
+    const dismissBtn2 = page.getByRole('button', { name: 'Dismiss' }).first();
+    if (await dismissBtn2.isVisible({ timeout: 3000 }).catch(() => false)) {
+      await human.clickLocatorPage(page, dismissBtn2).catch(() => {});
+      await human.delay(2000, 3000);
+    } else {
+      // No button visible — just wait, do NOT call history.replaceState as it
+      // triggers LinkedIn's SPA router and destroys the execution context
+      await human.delay(2000, 3000);
+    }
+  }
+
   const url = page.url();
   log.info(`[reset] landed: ${url.slice(0, 100)}`);
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -377,20 +579,43 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
       if (idx >= 0) { bestIdx = idx; bestReason = `slug(${slug})`; }
     }
 
-    // Priority 2 — Voyager headline word match (≥2 significant words)
+    // Priority 2 — Exact display name match (Voyager canonical name = LinkedIn display name)
+    // The Voyager name IS the person's display name. If only one result starts with exactly
+    // that name (followed by a non-letter: degree badge, separator, etc.), that's our person.
+    // If multiple results share the exact name, fall through to headline matching.
+    if (bestIdx === -1) {
+      const voyagerNorm = nameLower.replace(/\s+/g, ' ').trim();
+      const exactMatches = [];
+      for (let i = 0; i < texts.length; i++) {
+        const tNorm = texts[i].replace(/\s+/g, ' ').trim().toLowerCase();
+        if (!tNorm.startsWith(voyagerNorm)) continue;
+        // After the name must be end-of-string or a non-letter (degree, bullet, pipe, digit)
+        const afterName = tNorm.slice(voyagerNorm.length).trimStart();
+        if (!afterName || /^[^a-z]/.test(afterName)) exactMatches.push(i);
+      }
+      if (exactMatches.length === 1) {
+        bestIdx = exactMatches[0]; bestReason = 'exact-name';
+        log.info(`[tag] Exact name match at idx=${bestIdx}`);
+      }
+      // If 0 or multiple exact matches → fall through to headline
+    }
+
+    // Priority 3 — Voyager headline word match (only when multiple share the same display name)
+    // Threshold: at least 4 significant words OR 25% of headline words, whichever is higher.
     if (bestIdx === -1 && headline) {
       const headWords = headline.toLowerCase().split(/\s+/).filter(w => w.length > 3);
+      const minMatches = Math.min(Math.max(4, Math.ceil(headWords.length * 0.25)), headWords.length);
       for (let i = 0; i < texts.length; i++) {
         const t = texts[i].toLowerCase();
         if (!t.includes(nameLower)) continue;
         const matches = headWords.filter(w => t.includes(w)).length;
-        if (matches >= Math.min(2, headWords.length)) {
+        if (matches >= minMatches) {
           bestIdx = i; bestReason = `headline(${matches}/${headWords.length})`; break;
         }
       }
     }
 
-    // Priority 3 — unique 1st-degree connection with name match
+    // Priority 4 — unique 1st-degree connection with name match
     if (bestIdx === -1) {
       const firstDeg = texts
         .map((t, i) => ({ t, i }))
@@ -398,12 +623,12 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
       if (firstDeg.length === 1) { bestIdx = firstDeg[0].i; bestReason = 'unique-1st'; }
     }
 
-    // Priority 4 — single result with name match
+    // Priority 5 — single result with name match
     if (bestIdx === -1 && texts.length === 1 && texts[0].toLowerCase().includes(nameLower)) {
       bestIdx = 0; bestReason = 'single-result';
     }
 
-    // Priority 5 — exactly one result has a degree badge (any degree) + name match
+    // Priority 6 — exactly one result has a degree badge (any degree) + name match
     // Catches cases like Ezra Goldman where Voyager fails but only one result has a connection
     if (bestIdx === -1) {
       const connected = texts
@@ -450,16 +675,20 @@ async function tagPersonInImage(page, profileUrl, realName, headline) {
 
 // ── Return from tag panel to media editor ────────────────────────
 async function exitTagPanel(page) {
-  // Click Back (←) once — search should be cleared before calling this
-  // so we're at face-click state which needs exactly 1 Back to reach editor
+  // Tag panel state hierarchy: editor → face-selection → search-results.
+  // Depending on where we got stuck (Add disabled after picking, or just
+  // browsing results), 1 or 2 Backs may be needed. Click Back until the
+  // editor's Next button is visible, max 3 attempts.
   const backSel = 'button[aria-label="Back"], button[aria-label="Go back"]';
-  await human.delay(600, 1000);
-  const backBtn = page.locator(backSel).first();
-  const visible = await backBtn.isVisible({ timeout: 2000 }).catch(() => false);
-  if (visible) {
+  const nextBtnLoc = page.getByRole('button', { name: 'Next' });
+  for (let i = 0; i < 3; i++) {
+    if (await nextBtnLoc.isVisible({ timeout: 800 }).catch(() => false)) return;
+    await human.delay(500, 800);
+    const backBtn = page.locator(backSel).first();
+    if (!(await backBtn.isVisible({ timeout: 1500 }).catch(() => false))) break;
     await human.clickLocatorPage(page, backBtn).catch(() => {});
-    log.info('[tag] Back → exited tag panel');
-    await human.delay(1000, 1500);
+    log.info(`[tag] Back ${i + 1} → exiting tag panel`);
+    await human.delay(900, 1300);
   }
 }
 
@@ -547,23 +776,48 @@ async function postPerson(page, person) {
     log.warn(`[name] fetch failed (${e.message.slice(0,40)}), using txt name: ${realLinkedInName}`);
   }
 
-  // 1. Ensure clean admin page
-  await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Navigating to admin...' });
+  // 1. Stay on admin page; just dismiss any leftover ?share=true banner.
+  // navigateToAdminViaClicks() is called ONCE at run() start — subsequent posts
+  // never leave the admin page, so no programmatic URL navigation between posts.
+  await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Preparing...' });
   await checkLoopControl(page);
-  await safeStep('reset-page', () => resetToAdminPage(page), 25000);
+  await dismissShareBannerIfPresent(page);
+  // Safety: if we somehow drifted off the admin area (rare), recover via click nav
+  if (!page.url().includes('/company/31243157/admin/')) {
+    log.warn(`[post] off admin area (${page.url()}) — re-navigating via clicks`);
+    await safeStep('renav', () => navigateToAdminViaClicks(page), 60000);
+  }
 
   // 2. Click +Create
   await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Opening composer...' });
   await checkLoopControl(page);
   log.info(`[post] current URL: ${page.url().slice(0, 90)}`);
+  // Wait for Create button while actively clearing any blocking dialogs that appear during the wait.
+  // The "Save this post as a draft?" and "Dismiss" dialogs can appear AFTER page load, blocking Create.
   const createBtn = page.locator('button').filter({ hasText: /^\s*Create\s*$/ }).first();
-  await safeStep('create-visible', () => createBtn.waitFor({ state: 'visible', timeout: 30000 }), 30000);
+  const createDeadline = Date.now() + 30000;
+  // Check Create button first. Only dismiss blocking dialogs if it's not visible.
+  while (true) {
+    if (await createBtn.isVisible({ timeout: 800 }).catch(() => false)) break;
+    if (Date.now() > createDeadline) throw new Error('TIMEOUT: create-visible (30000ms)');
+    // Create not visible — something is blocking it. Try to clear it.
+    let cleared = false;
+    if (await discardDraftDialog(page, 300)) cleared = true;
+    const dismissOverlay = page.getByRole('button', { name: 'Dismiss' }).first();
+    if (await dismissOverlay.isVisible({ timeout: 300 }).catch(() => false)) {
+      await human.clickLocatorPage(page, dismissOverlay).catch(() => {});
+      cleared = true;
+    }
+    await human.delay(cleared ? 600 : 800, cleared ? 900 : 1200);
+  }
+  log.info('[post] Create button ready');
+
   await createBtn.scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
-  await human.delay(400, 700);
+  await human.delay(1500, 3000); // human reading-the-page pause
   await human.clickLocatorPage(page, createBtn);
   selectorStore.recordHit('linkedin', 'create-visible');
   log.success('✅ +Create');
-  await human.delay(2000, 3000);
+  await human.delay(3500, 5500); // wait for menu to settle, mimic human
 
   // 3. Start a post
   const startPost = page.locator('a, button, li, [role="menuitem"]').filter({ hasText: 'Start a post' }).first();
@@ -573,10 +827,21 @@ async function postPerson(page, person) {
   log.success('✅ Start a post');
   await human.delay(1500, 2500);
 
+  // The ?share=true URL param can persist after Create→Start a post, but by
+  // this point the composer dialog is open and any "Dismiss" button on screen
+  // is the composer's DISCARD button — clicking it CLOSES the composer.
+  // The share overlay was already dismissed before Create (see
+  // dismissShareBannerIfPresent above), so this URL check is redundant and
+  // actively harmful. Skip it. Just wait briefly for composer to settle.
+  await human.delay(800, 1500);
+
   // 4. Upload image
   await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Uploading image...' });
   if (person.imagePath) {
-    const addMedia = page.locator('button[aria-label="Add media"]');
+    // LinkedIn has varied this aria-label across versions — try all known alternatives
+    const addMedia = page.locator(
+      'button[aria-label="Add media"], button[aria-label*="photo or video" i], button[aria-label*="Add a photo" i], button[aria-label*="Upload media" i]'
+    ).first();
     await safeStep('add-media-visible', () => addMedia.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
     await human.clickLocatorPage(page, addMedia);
     await human.delay(2000, 2500);
@@ -627,7 +892,24 @@ async function postPerson(page, person) {
       }
     }
 
-    if (!uploaded) throw new Error('Image upload failed — both strategies exhausted');
+    // Strategy 3: any image file input on the page (LinkedIn may have renamed the ID)
+    if (!uploaded) {
+      try {
+        const anyInput = page.locator('input[type="file"]').first();
+        const anyReady = await anyInput.waitFor({ state: 'attached', timeout: 3000 }).then(() => true).catch(() => false);
+        if (anyReady) {
+          await anyInput.setInputFiles(person.imagePath);
+          await human.delay(2500, 3500);
+          const nextEnabled3 = await page.getByRole('button', { name: 'Next' }).isEnabled().catch(() => false);
+          if (nextEnabled3) {
+            uploaded = true;
+            log.success('✅ Image uploaded (any file input fallback)');
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (!uploaded) throw new Error('Image upload failed — all strategies exhausted');
     await human.delay(500, 1000);
 
     // 5. Tag
@@ -659,12 +941,29 @@ async function postPerson(page, person) {
   }
 
   // 7. Type caption
+  // Use specific selectors for LinkedIn's post caption editor — NOT the generic first
+  // contenteditable, which can match the tag search box or image editor if still open.
   await hudUpdate({ type: 'step', person: realLinkedInName || person.name, step: 'Typing caption...' });
   await checkLoopControl(page);
-  const editor = page.locator('[contenteditable="true"]').first();
-  await safeStep('editor-visible', () => editor.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
+
+  // Verify we're in the caption editor (Post button visible = past image editor stage)
+  const postBtnCheck = page.getByRole('button', { name: 'Post', exact: true });
+  const inCaptionStage = await postBtnCheck.isVisible({ timeout: 5000 }).catch(() => false);
+  if (!inCaptionStage) throw new Error('Caption stage not reached — Post button not visible');
+
+  // LinkedIn caption editor: look for the share-box editor or any visible contenteditable
+  // that is NOT the tag search (tag search is an <input>, not contenteditable div)
+  const editor = page.locator(
+    '.ql-editor[contenteditable="true"], ' +
+    'div.editor-content[contenteditable="true"], ' +
+    'div[data-placeholder][contenteditable="true"], ' +
+    'div.share-creation-state__text-editor [contenteditable="true"]'
+  ).first();
+  const editorFound = await editor.isVisible({ timeout: 5000 }).catch(() => false);
+  const activeEditor = editorFound ? editor : page.locator('[contenteditable="true"]').last();
+  await safeStep('editor-visible', () => activeEditor.waitFor({ state: 'visible', timeout: STEP_TIMEOUT }));
   await checkCursorGuard(page);
-  await human.clickLocatorPage(page, editor);
+  await human.clickLocatorPage(page, activeEditor);
   if (!person.caption) throw new Error('Caption is empty — check txt file');
   await human.typePage(page, person.caption);
   log.success('✅ Caption typed');
@@ -723,9 +1022,15 @@ async function postPerson(page, person) {
 async function run() {
   const browser = await chromium.connectOverCDP('http://localhost:9229');
   const page = browser.contexts().flatMap(c => c.pages()).find(p => p.url().includes('linkedin.com'));
-  if (!page) return log.warn('LinkedIn not open. Open Silk → click LinkedIn first.');
+  if (!page) return log.warn('LinkedIn not open. Open Agent Loop → click LinkedIn first.');
 
+  _currentPage = page; // expose to hudUpdate → in-page banner
   await initCursorRef(); // baseline cursor position for guard
+
+  // One-time click-based navigation: Home → Me → Tablon Community → Posts.
+  // After this, the loop stays on the admin page and just clicks Create for
+  // each post, instead of doing programmatic URL navigation between posts.
+  await safeStep('init-nav', () => navigateToAdminViaClicks(page), 90000);
 
   // Count total unposted people for HUD progress bar
   const _todayFolder = path.join(POSTS_ROOT, new Date().toISOString().slice(0,10));
@@ -756,17 +1061,25 @@ async function run() {
       _hudPosted++;
     } catch (e) {
       skipped++;
-      consecutiveFails++;
       log.warn(`\n⚠️  SKIP: ${person.name} — ${e.message.slice(0, 120)}`);
 
-      // ── Guard rail: stop if too many failures ──────────────────
+      // ── CDP blip: page is gone — escalate to watchdog for reconnect ──
+      if (isCDPBlip(e)) {
+        log.warn('[cdp] Page context lost — watchdog will reconnect');
+        throw e; // caught by watchdog → restarts run() with fresh CDP connection
+      }
+
+      consecutiveFails++;
+
+      // ── Guard rail: stop if too many real failures ─────────────
       if (consecutiveFails >= MAX_CONSECUTIVE_FAILS) {
         log.error(`\n🛑 STOPPED: ${consecutiveFails} consecutive failures — something is systemically wrong.`);
-        log.error('Fix the issue manually in Silk then restart post-loop.js');
+        notify('🛑 Agent Loop stopped', `${consecutiveFails} consecutive failures — check LinkedIn`);
         break;
       }
       if (skipped >= MAX_TOTAL_SKIPS) {
         log.error(`\n🛑 STOPPED: ${skipped} total skips — too many errors, not continuing.`);
+        notify('🛑 Agent Loop stopped', `${skipped} total skips — too many errors`);
         break;
       }
 
@@ -788,10 +1101,10 @@ async function run() {
       continue;
     }
 
-    // Mid-session break every 6 successful posts
+    // Mid-session break every 15 successful posts
     const successCount = count - skipped;
-    if (successCount > 0 && successCount % 6 === 0) {
-      const breakMin = 8 + Math.random() * 7;
+    if (successCount > 0 && successCount % 15 === 0) {
+      const breakMin = 3 + Math.random() * 1;
       const breakSec  = Math.round(breakMin * 60);
       log.info(`\n☕ Mid-session break: ${breakMin.toFixed(1)}min...`);
       await hudUpdate({ type: 'pause_between', person: '—', step: `☕ Mid-session break`, countdown: breakSec });
@@ -802,7 +1115,7 @@ async function run() {
       }
     }
 
-    const pauseSec = Math.round(30 + Math.random() * 30);
+    const pauseSec = Math.round(120 + Math.random() * 60);
     log.info(`Pausing ${pauseSec}s before next post...`);
     await hudUpdate({ type: 'pause_between', person: '—', step: 'Human pause', countdown: pauseSec });
     // Check for pause/stop every second during the between-post wait
@@ -818,4 +1131,48 @@ async function run() {
   await hudUpdate({ type: 'done', person: 'All done!', step: `${donePosted} posted today`, posted: donePosted });
 }
 
-run().catch(e => log.error(e.message || String(e)));
+// ── Lock file: prevent multiple instances running at the same time ─
+const LOCK_FILE = path.join(__dirname, '.post-loop.lock');
+if (fs.existsSync(LOCK_FILE)) {
+  const lockedPid = fs.readFileSync(LOCK_FILE, 'utf8').trim();
+  // Check if the PID is actually alive
+  let alive = false;
+  try { process.kill(Number(lockedPid), 0); alive = true; } catch (_) {}
+  if (alive) {
+    log.error(`🔒 Another post-loop is already running (PID ${lockedPid}). Kill it first.`);
+    process.exit(1);
+  }
+  log.warn(`[lock] Stale lock from PID ${lockedPid} — clearing`);
+  fs.unlinkSync(LOCK_FILE);
+}
+fs.writeFileSync(LOCK_FILE, String(process.pid));
+process.on('exit', () => { try { fs.unlinkSync(LOCK_FILE); } catch (_) {} });
+process.on('SIGINT',  () => process.exit(0));
+process.on('SIGTERM', () => process.exit(0));
+log.info(`[lock] Acquired (PID ${process.pid})`);
+
+// ── Watchdog: auto-restarts run() on CDP disconnects ──────────────
+(async () => {
+  let restarts = 0;
+  while (true) {
+    try {
+      await run();
+      break; // clean exit — all done or user stopped
+    } catch (e) {
+      const msg = e.message || String(e);
+      if (isCDPBlip(e)) {
+        restarts++;
+        log.warn(`\n🔄 CDP disconnect — reconnecting in 12s (restart #${restarts})...\n${msg}`);
+        notify('⚠️ Agent Loop reconnecting', `CDP disconnect — auto-restart #${restarts}`);
+        await new Promise(r => setTimeout(r, 12000));
+      } else if (/STOPPED by user/i.test(msg)) {
+        log.info('Stopped by user.');
+        break;
+      } else {
+        log.error(`\n💥 Fatal: ${msg}`);
+        notify('🛑 Agent Loop crashed', msg.slice(0, 100));
+        break;
+      }
+    }
+  }
+})();

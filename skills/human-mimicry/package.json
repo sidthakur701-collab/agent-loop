@@ -1,0 +1,6 @@
+{
+  "name": "human-mimicry",
+  "description": "Universal anti-detection: Bezier mouse, char-by-char typing, smooth scroll, idle drift",
+  "version": "1.0.0",
+  "main": "index.js"
+}

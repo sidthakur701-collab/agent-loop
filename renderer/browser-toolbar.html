@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <title>Silk Toolbar</title>
+  <title>Agent Loop Toolbar</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -95,6 +95,43 @@
       width: 12px; height: 12px;
       fill: currentColor;
     }
+
+    /* When the Panel tab is active, hide navigation/URL bar — the panel is its own UI */
+    .toolbar.panel-active .nav-btn,
+    .toolbar.panel-active .reload-wrap,
+    .toolbar.panel-active .url-bar,
+    .toolbar.panel-active .sep { display: none !important; }
+    .toolbar.panel-active::before {
+      content: 'Agent Loop Panel';
+      flex: 1;
+      font-family: 'Poppins', sans-serif;
+      font-size: 11px;
+      font-weight: 300;
+      letter-spacing: 1.5px;
+      color: rgba(140,210,60,0.55);
+      padding-left: 12px;
+    }
+
+    /* Panel tab — fixed leftmost, distinct styling */
+    .tab-pill.panel-tab {
+      max-width: 110px;
+      background: rgba(90,160,35,0.08);
+      border-color: rgba(90,160,35,0.28);
+    }
+    .tab-pill.panel-tab:hover { background: rgba(90,160,35,0.14); }
+    .tab-pill.panel-tab.active {
+      background: rgba(90,160,35,0.18);
+      border-color: rgba(90,160,35,0.55);
+    }
+    .tab-pill.panel-tab .panel-icon {
+      width: 14px; height: 14px;
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: rgba(140,210,60,0.85);
+    }
+    .tab-pill.panel-tab .panel-icon svg { width: 13px; height: 13px; fill: currentColor; }
+    .tab-pill.panel-tab .tab-title { color: rgba(140,210,60,0.75); font-weight: 500; }
+    .tab-pill.panel-tab.active .tab-title { color: rgba(160,225,75,0.95); }
 
     .tab-title {
       flex: 1;
@@ -542,6 +579,17 @@
         <svg viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
       </button>
 
+      <div class="sep"></div>
+
+      <!-- HUD toggle — –/+ (hidden: HUD is disabled) -->
+      <button class="icon-btn" id="hudToggleBtn" title="Hide HUD" style="
+        width:26px; height:26px; border-radius:50%;
+        border:1px solid rgba(74,222,128,0.22);
+        color:rgba(74,222,128,0.6);
+        font-size:15px; font-weight:300; font-family:-apple-system,sans-serif;
+        line-height:1;
+        display: none;
+      ">–</button>
 
     </div>
   </div>
@@ -601,6 +649,7 @@
     const tabStrip     = document.getElementById('tabStrip');
     const newTabBtn    = document.getElementById('newTabBtn');
     const progressBar  = document.getElementById('progressBar');
+    const hudToggleBtn = document.getElementById('hudToggleBtn');
 
     // ── Progress bar ──────────────────────────────────────────────
     function startProgress() {
@@ -686,61 +735,86 @@
 
       tabs.forEach(tab => {
         const pill = document.createElement('div');
-        pill.className = 'tab-pill' + (tab.active ? ' active' : '');
+        pill.className = 'tab-pill' + (tab.active ? ' active' : '') + (tab.isPanel ? ' panel-tab' : '');
         pill.dataset.id = tab.id;
 
-        // Create both favicon img and placeholder, show the right one
-        const faviconImg = document.createElement('img');
-        faviconImg.className = 'tab-favicon';
-        faviconImg.alt = '';
+        if (tab.isPanel) {
+          // Panel tab — fixed icon, no close button
+          const icon = document.createElement('span');
+          icon.className = 'panel-icon';
+          // Simple loop/home glyph
+          icon.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10h-2a8 8 0 1 1-8-8V2z"/><circle cx="12" cy="12" r="2.5"/></svg>';
+          pill.appendChild(icon);
 
-        const placeholder = document.createElement('span');
-        placeholder.className = 'tab-favicon-placeholder';
-        placeholder.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
+          const titleEl = document.createElement('span');
+          titleEl.className = 'tab-title';
+          titleEl.textContent = 'Panel';
+          pill.appendChild(titleEl);
 
-        if (tab.favicon) {
-          faviconImg.src = tab.favicon;
-          faviconImg.style.display = 'block';
-          placeholder.style.display = 'none';
-          faviconImg.onerror = () => {
+          pill.addEventListener('click', () => {
+            window.loopToolbar?.focusTab(tab.id);
+          });
+        } else {
+          // Regular tab
+          const faviconImg = document.createElement('img');
+          faviconImg.className = 'tab-favicon';
+          faviconImg.alt = '';
+
+          const placeholder = document.createElement('span');
+          placeholder.className = 'tab-favicon-placeholder';
+          placeholder.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>';
+
+          if (tab.favicon) {
+            faviconImg.src = tab.favicon;
+            faviconImg.style.display = 'block';
+            placeholder.style.display = 'none';
+            faviconImg.onerror = () => {
+              faviconImg.style.display = 'none';
+              placeholder.style.display = 'flex';
+            };
+          } else {
             faviconImg.style.display = 'none';
             placeholder.style.display = 'flex';
-          };
-        } else {
-          faviconImg.style.display = 'none';
-          placeholder.style.display = 'flex';
+          }
+          pill.appendChild(faviconImg);
+          pill.appendChild(placeholder);
+
+          const titleEl = document.createElement('span');
+          titleEl.className = 'tab-title';
+          titleEl.textContent = tab.title;
+          pill.appendChild(titleEl);
+
+          const closeBtn = document.createElement('button');
+          closeBtn.className = 'tab-close';
+          closeBtn.title = 'Close tab';
+          closeBtn.innerHTML = '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+          closeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            window.loopToolbar?.closeTab(tab.id);
+          });
+          pill.appendChild(closeBtn);
+
+          pill.addEventListener('click', () => {
+            window.loopToolbar?.focusTab(tab.id);
+          });
         }
-        pill.appendChild(faviconImg);
-        pill.appendChild(placeholder);
-
-        // Title
-        const titleEl = document.createElement('span');
-        titleEl.className = 'tab-title';
-        titleEl.textContent = tab.title;
-        pill.appendChild(titleEl);
-
-        // Close button
-        const closeBtn = document.createElement('button');
-        closeBtn.className = 'tab-close';
-        closeBtn.title = 'Close tab';
-        closeBtn.innerHTML = '<svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-        closeBtn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          window.silkToolbar?.closeTab(tab.id);
-        });
-        pill.appendChild(closeBtn);
-
-        pill.addEventListener('click', () => {
-          window.silkToolbar?.focusTab(tab.id);
-        });
 
         tabStrip.insertBefore(pill, newTabBtn);
       });
     }
 
     // ── Receive state from main process ───────────────────────────
-    if (window.silkToolbar) {
-      window.silkToolbar.onUpdate((state) => {
+    if (window.loopToolbar) {
+      window.loopToolbar.onUpdate((state) => {
+        // Panel tab — hide URL/nav controls, show "Agent Loop Panel" indicator instead.
+        if (state.isPanel !== undefined) {
+          const toolbar = document.querySelector('.toolbar');
+          if (state.isPanel) {
+            toolbar?.classList.add('panel-active');
+          } else {
+            toolbar?.classList.remove('panel-active');
+          }
+        }
         if (state.url !== undefined) setUrl(state.url);
         if (state.canGoBack !== undefined)    backBtn.disabled = !state.canGoBack;
         if (state.canGoForward !== undefined) fwdBtn.disabled  = !state.canGoForward;
@@ -782,7 +856,7 @@
       });
 
       // Tab list updates
-      window.silkToolbar.onTabs((tabs) => {
+      window.loopToolbar.onTabs((tabs) => {
         renderTabs(tabs);
       });
     }
@@ -805,7 +879,7 @@
       if (e.key === 'Enter') {
         e.preventDefault();
         const val = urlInput.value;
-        window.silkToolbar?.navigate(val);
+        window.loopToolbar?.navigate(val);
         urlInput.blur();
       } else if (e.key === 'Escape') {
         urlInput.value = currentUrl;
@@ -815,15 +889,26 @@
 
     // ── Mute toggle ───────────────────────────────────────────────
     muteBtn.addEventListener('click', () => {
-      window.silkToolbar?.muteToggle();
+      window.loopToolbar?.muteToggle();
     });
 
     // ── Nav buttons ───────────────────────────────────────────────
-    backBtn.addEventListener('click',    () => window.silkToolbar?.goBack());
-    fwdBtn.addEventListener('click',     () => window.silkToolbar?.goForward());
-    reloadBtn.addEventListener('click',  () => window.silkToolbar?.reload());
-    devtoolsBtn.addEventListener('click',() => window.silkToolbar?.openDevTools());
-    newTabBtn.addEventListener('click',  () => window.silkToolbar?.newTab());
+    backBtn.addEventListener('click',    () => window.loopToolbar?.goBack());
+    fwdBtn.addEventListener('click',     () => window.loopToolbar?.goForward());
+    reloadBtn.addEventListener('click',  () => window.loopToolbar?.reload());
+    devtoolsBtn.addEventListener('click',() => window.loopToolbar?.openDevTools());
+    newTabBtn.addEventListener('click',  () => window.loopToolbar?.newTab());
+
+    // ── HUD toggle ────────────────────────────────────────────────
+    hudToggleBtn.addEventListener('click', () => window.loopToolbar?.hudToggle());
+    window.loopToolbar?.onHudState(({ visible }) => {
+      hudToggleBtn.textContent = visible ? '–' : '+';
+      hudToggleBtn.title = visible ? 'Hide HUD' : 'Show HUD';
+      hudToggleBtn.style.color = visible
+        ? 'rgba(74,222,128,0.6)' : 'rgba(255,255,255,0.3)';
+      hudToggleBtn.style.borderColor = visible
+        ? 'rgba(74,222,128,0.22)' : 'rgba(255,255,255,0.12)';
+    });
 
     // ── Find in page ──────────────────────────────────────────────
     function openFind() {
@@ -840,7 +925,7 @@
       findCount.classList.remove('has-results');
       findPrev.disabled = true;
       findNext.disabled = true;
-      window.silkToolbar?.stopFind && window.silkToolbar.stopFind();
+      window.loopToolbar?.stopFind && window.loopToolbar.stopFind();
     }
 
     findBtn.addEventListener('click', openFind);
@@ -853,26 +938,26 @@
         findCount.classList.remove('has-results');
         findPrev.disabled = true;
         findNext.disabled = true;
-        window.silkToolbar?.stopFind && window.silkToolbar.stopFind();
+        window.loopToolbar?.stopFind && window.loopToolbar.stopFind();
         return;
       }
-      window.silkToolbar?.find && window.silkToolbar.find(text, false);
+      window.loopToolbar?.find && window.loopToolbar.find(text, false);
     });
 
     findInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
         e.preventDefault();
-        window.silkToolbar?.find && window.silkToolbar.find(findInput.value, e.shiftKey);
+        window.loopToolbar?.find && window.loopToolbar.find(findInput.value, e.shiftKey);
       } else if (e.key === 'Escape') {
         closeFind();
       }
     });
 
     findPrev.addEventListener('click', () => {
-      window.silkToolbar?.find && window.silkToolbar.find(findInput.value, true);
+      window.loopToolbar?.find && window.loopToolbar.find(findInput.value, true);
     });
     findNext.addEventListener('click', () => {
-      window.silkToolbar?.find && window.silkToolbar.find(findInput.value, false);
+      window.loopToolbar?.find && window.loopToolbar.find(findInput.value, false);
     });
 
     // ── Keyboard shortcuts (Cmd+F in toolbar itself) ──────────────

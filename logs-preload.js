@@ -3,6 +3,6 @@
 
 const { contextBridge, ipcRenderer } = require('electron');
 
-contextBridge.exposeInMainWorld('silkLogs', {
+contextBridge.exposeInMainWorld('loopLogs', {
   getLogs: (type) => ipcRenderer.invoke('get-logs', type),
 });

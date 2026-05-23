@@ -1,0 +1,6 @@
+{
+  "name": "linkedin-fetch-profile",
+  "description": "Fetch real LinkedIn name + headline via Voyager API (writes to context._voyagerName, _voyagerHeadline)",
+  "version": "1.0.0",
+  "main": "index.js"
+}

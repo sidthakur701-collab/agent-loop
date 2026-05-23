@@ -1,0 +1,6 @@
+{
+  "name": "linkedin-tag-person",
+  "description": "Tag person in image: Voyager API → 6-priority match → Add",
+  "version": "1.0.0",
+  "main": "index.js"
+}

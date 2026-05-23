@@ -1,0 +1,6 @@
+{
+  "name": "linkedin-type-caption",
+  "description": "Type LinkedIn caption with human typing — handles emoji and newlines",
+  "version": "1.0.0",
+  "main": "index.js"
+}

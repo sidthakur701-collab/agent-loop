@@ -23,87 +23,115 @@
       background: radial-gradient(ellipse 70% 60% at 50% 48%, rgba(80,150,30,0.07) 0%, transparent 70%);
     }
 
-    .label {
-      font-size: 10px; letter-spacing: 3px;
-      color: rgba(255,255,255,0.18); text-transform: uppercase;
-      font-weight: 400; margin-bottom: 28px;
-      position: relative;
+    /* ── Tab bar ── */
+    .tab-bar {
+      display: flex; gap: 6px; margin-bottom: 28px;
+    }
+    .tab {
+      padding: 7px 22px; border-radius: 20px; border: 1px solid transparent;
+      cursor: pointer; font-size: 12px; font-weight: 500; letter-spacing: 0.3px;
+      background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.35);
+      transition: all 0.2s;
+    }
+    .tab:hover { background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.65); }
+    .tab.active {
+      background: rgba(90,160,35,0.15); color: rgba(90,160,35,1);
+      border-color: rgba(90,160,35,0.3);
     }
 
+    /* ── Platforms grid ── */
     .grid {
       display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 20px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 16px;
       position: relative;
     }
 
     .card {
-      width: 200px;
+      width: 130px;
       aspect-ratio: 1;
       background: rgba(255,255,255,0.025);
       border: 1px solid rgba(255,255,255,0.06);
-      border-radius: 28px;
+      border-radius: 24px;
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
-      gap: 14px; cursor: pointer;
+      gap: 12px; cursor: pointer;
       transition: all 0.25s cubic-bezier(0.16,1,0.3,1);
       position: relative; overflow: hidden;
       text-decoration: none;
       animation: fadeUp 0.45s cubic-bezier(0.16,1,0.3,1) both;
     }
-    .card:nth-child(1) { animation-delay: 0.06s; }
-    .card:nth-child(2) { animation-delay: 0.12s; }
-    .card:nth-child(3) { animation-delay: 0.18s; }
+    .card:nth-child(1) { animation-delay: 0.05s; }
+    .card:nth-child(2) { animation-delay: 0.10s; }
+    .card:nth-child(3) { animation-delay: 0.15s; }
+    .card:nth-child(4) { animation-delay: 0.20s; }
+    .card:nth-child(5) { animation-delay: 0.25s; }
 
     .card::before {
       content: '';
       position: absolute; inset: 0;
       background: linear-gradient(135deg, rgba(255,255,255,0.04) 0%, transparent 60%);
       opacity: 0; transition: opacity 0.25s;
-      border-radius: 28px;
+      border-radius: 24px;
     }
     .card:hover::before { opacity: 1; }
     .card:hover {
-      transform: translateY(-5px) scale(1.02);
+      transform: translateY(-4px) scale(1.03);
       border-color: rgba(255,255,255,0.13);
-      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
     }
     .card:active { transform: scale(0.96); transition-duration: 0.08s; }
 
-    .card.linkedin {
-      border-color: rgba(10,102,194,0.2);
-      background: rgba(10,102,194,0.05);
-    }
-    .card.linkedin:hover {
-      border-color: rgba(10,102,194,0.5);
-      background: rgba(10,102,194,0.1);
-      box-shadow: 0 20px 50px rgba(10,102,194,0.2);
-    }
-    .card.instagram:hover {
-      border-color: rgba(225,48,108,0.4);
-      background: rgba(225,48,108,0.06);
-      box-shadow: 0 20px 50px rgba(225,48,108,0.15);
-    }
-    .card.facebook:hover {
-      border-color: rgba(24,119,242,0.4);
-      background: rgba(24,119,242,0.06);
-      box-shadow: 0 20px 50px rgba(24,119,242,0.15);
-    }
+    .card.linkedin  { border-color: rgba(10,102,194,0.2);  background: rgba(10,102,194,0.05); }
+    .card.linkedin:hover  { border-color: rgba(10,102,194,0.5);  background: rgba(10,102,194,0.1);  box-shadow: 0 16px 40px rgba(10,102,194,0.2); }
+    .card.instagram:hover { border-color: rgba(225,48,108,0.4);  background: rgba(225,48,108,0.06); box-shadow: 0 16px 40px rgba(225,48,108,0.15); }
+    .card.facebook:hover  { border-color: rgba(24,119,242,0.4);  background: rgba(24,119,242,0.06); box-shadow: 0 16px 40px rgba(24,119,242,0.15); }
+    .card.twitter:hover   { border-color: rgba(255,255,255,0.2); background: rgba(255,255,255,0.04); }
+    .card.youtube:hover   { border-color: rgba(255,0,0,0.35);    background: rgba(255,0,0,0.05);    box-shadow: 0 16px 40px rgba(255,0,0,0.15); }
 
     .platform-icon {
-      width: 56px; height: 56px; border-radius: 16px;
+      width: 46px; height: 46px; border-radius: 13px;
       display: flex; align-items: center; justify-content: center;
       transition: transform 0.25s ease;
     }
     .card:hover .platform-icon { transform: scale(1.08); }
 
     .platform-name {
-      font-size: 12px; font-weight: 400;
-      color: rgba(255,255,255,0.55);
+      font-size: 11px; font-weight: 400;
+      color: rgba(255,255,255,0.5);
     }
 
+    /* ── Skills list ── */
+    .skills-wrap {
+      width: 680px; max-height: 340px; overflow-y: auto;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .skill-card {
+      display: flex; align-items: flex-start; gap: 14px;
+      padding: 14px 16px; border-radius: 14px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+      transition: border-color 0.2s; animation: fadeUp 0.4s both;
+    }
+    .skill-card:hover { border-color: rgba(90,160,35,0.25); }
+    .skill-icon {
+      width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+      background: rgba(90,160,35,0.12); border: 1px solid rgba(90,160,35,0.18);
+      display: flex; align-items: center; justify-content: center; font-size: 18px;
+    }
+    .skill-body { flex: 1; min-width: 0; }
+    .skill-name { font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.82); margin-bottom: 4px; }
+    .skill-desc { font-size: 11px; color: rgba(255,255,255,0.38); line-height: 1.5; }
+    .skill-platforms { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+    .skill-badge {
+      font-size: 9px; padding: 2px 8px; border-radius: 10px;
+      background: rgba(90,160,35,0.1); color: rgba(90,160,35,0.65);
+      border: 1px solid rgba(90,160,35,0.2); text-transform: capitalize;
+    }
+    .skill-dot { font-size: 9px; color: rgba(90,160,35,0.55); align-self: center; flex-shrink: 0; }
+    .skills-empty { text-align: center; color: rgba(255,255,255,0.25); font-size: 13px; padding: 40px 0; }
+
     @keyframes fadeUp {
-      from { opacity:0; transform:translateY(18px) scale(0.96); }
+      from { opacity:0; transform:translateY(14px) scale(0.97); }
       to   { opacity:1; transform:translateY(0) scale(1); }
     }
   </style>
@@ -111,54 +139,123 @@
 <body>
   <div class="bg-layer"></div>
 
-  <div class="label">Open in this tab</div>
+  <!-- Tab bar -->
+  <div class="tab-bar">
+    <button class="tab active" id="tab-platforms" onclick="switchTab('platforms')">Platforms</button>
+    <button class="tab" id="tab-skills" onclick="switchTab('skills')">Skills</button>
+  </div>
 
-  <div class="grid">
+  <!-- Platforms pane -->
+  <div id="pane-platforms">
+    <div class="grid">
 
-    <!-- LinkedIn -->
-    <a class="card linkedin" href="https://www.linkedin.com/feed/">
-      <div class="platform-icon">
-        <svg width="38" height="38" viewBox="0 0 72 72" fill="none">
-          <rect width="72" height="72" rx="16" fill="#0A66C2"/>
-          <path d="M16.5 28.5h9v27h-9v-27zm4.5-14.4a5.4 5.4 0 110 10.8 5.4 5.4 0 010-10.8zM31.5 28.5H40v3.7c1.2-2.3 4.2-4.7 8.6-4.7 9.2 0 10.9 6 10.9 13.9V55.5h-9V42.7c0-3.4-.1-7.7-4.7-7.7-4.7 0-5.4 3.7-5.4 7.5V55.5h-9V28.5z" fill="white"/>
-        </svg>
-      </div>
-      <span class="platform-name">LinkedIn</span>
-    </a>
+      <a class="card linkedin" href="https://www.linkedin.com/feed/">
+        <div class="platform-icon">
+          <svg width="34" height="34" viewBox="0 0 72 72" fill="none">
+            <rect width="72" height="72" rx="16" fill="#0A66C2"/>
+            <path d="M16.5 28.5h9v27h-9v-27zm4.5-14.4a5.4 5.4 0 110 10.8 5.4 5.4 0 010-10.8zM31.5 28.5H40v3.7c1.2-2.3 4.2-4.7 8.6-4.7 9.2 0 10.9 6 10.9 13.9V55.5h-9V42.7c0-3.4-.1-7.7-4.7-7.7-4.7 0-5.4 3.7-5.4 7.5V55.5h-9V28.5z" fill="white"/>
+          </svg>
+        </div>
+        <span class="platform-name">LinkedIn</span>
+      </a>
 
-    <!-- Instagram -->
-    <a class="card instagram" href="https://www.instagram.com/">
-      <div class="platform-icon">
-        <svg width="38" height="38" viewBox="0 0 72 72" fill="none">
-          <defs>
-            <linearGradient id="ig" x1="0" y1="72" x2="72" y2="0">
+      <a class="card instagram" href="https://www.instagram.com/">
+        <div class="platform-icon">
+          <svg width="34" height="34" viewBox="0 0 72 72" fill="none">
+            <defs><linearGradient id="ig" x1="0" y1="72" x2="72" y2="0">
               <stop offset="0%" stop-color="#f9a825"/>
               <stop offset="30%" stop-color="#f06292"/>
               <stop offset="70%" stop-color="#ba68c8"/>
               <stop offset="100%" stop-color="#42a5f5"/>
-            </linearGradient>
-          </defs>
-          <rect width="72" height="72" rx="16" fill="url(#ig)"/>
-          <rect x="18" y="18" width="36" height="36" rx="10" stroke="white" stroke-width="3.5" fill="none"/>
-          <circle cx="36" cy="36" r="9" stroke="white" stroke-width="3.5" fill="none"/>
-          <circle cx="51" cy="21" r="3" fill="white"/>
-        </svg>
-      </div>
-      <span class="platform-name">Instagram</span>
-    </a>
+            </linearGradient></defs>
+            <rect width="72" height="72" rx="16" fill="url(#ig)"/>
+            <rect x="18" y="18" width="36" height="36" rx="10" stroke="white" stroke-width="3.5" fill="none"/>
+            <circle cx="36" cy="36" r="9" stroke="white" stroke-width="3.5" fill="none"/>
+            <circle cx="51" cy="21" r="3" fill="white"/>
+          </svg>
+        </div>
+        <span class="platform-name">Instagram</span>
+      </a>
 
-    <!-- Facebook -->
-    <a class="card facebook" href="https://www.facebook.com/">
-      <div class="platform-icon">
-        <svg width="38" height="38" viewBox="0 0 72 72" fill="none">
-          <rect width="72" height="72" rx="16" fill="#1877F2"/>
-          <path d="M49 36h-8v24H31V36h-6V27h6v-5.5C31 15.5 34.8 12 41 12c2.9 0 5 .2 5 .2V19h-3.5c-2.7 0-3.5 1.7-3.5 3.4V27h7l-1 9z" fill="white"/>
-        </svg>
-      </div>
-      <span class="platform-name">Facebook</span>
-    </a>
+      <a class="card facebook" href="https://www.facebook.com/">
+        <div class="platform-icon">
+          <svg width="34" height="34" viewBox="0 0 72 72" fill="none">
+            <rect width="72" height="72" rx="16" fill="#1877F2"/>
+            <path d="M49 36h-8v24H31V36h-6V27h6v-5.5C31 15.5 34.8 12 41 12c2.9 0 5 .2 5 .2V19h-3.5c-2.7 0-3.5 1.7-3.5 3.4V27h7l-1 9z" fill="white"/>
+          </svg>
+        </div>
+        <span class="platform-name">Facebook</span>
+      </a>
 
+      <a class="card twitter" href="https://x.com/home">
+        <div class="platform-icon">
+          <svg width="34" height="34" viewBox="0 0 72 72" fill="none">
+            <rect width="72" height="72" rx="16" fill="#000"/>
+            <path d="M52 18h-7.5L36 29.5 27.5 18H15l15 20-15 16h7.5L32 42.5 41 54H53L37.5 33 52 18z" fill="white"/>
+          </svg>
+        </div>
+        <span class="platform-name">Twitter / X</span>
+      </a>
+
+      <a class="card youtube" href="https://www.youtube.com/">
+        <div class="platform-icon">
+          <svg width="34" height="34" viewBox="0 0 72 72" fill="none">
+            <rect width="72" height="72" rx="16" fill="#FF0000"/>
+            <path d="M58 24.5a5 5 0 00-3.5-3.5C51 20 36 20 36 20s-15 0-18.5 1A5 5 0 0014 24.5C13 28 13 36 13 36s0 8 1 11.5a5 5 0 003.5 3.5C21 52 36 52 36 52s15 0 18.5-1a5 5 0 003.5-3.5C59 44 59 36 59 36s0-8-1-11.5zM30 43V29l12 7-12 7z" fill="white"/>
+          </svg>
+        </div>
+        <span class="platform-name">YouTube</span>
+      </a>
+
+    </div>
   </div>
 
+  <!-- Skills pane -->
+  <div id="pane-skills" style="display:none;">
+    <div class="skills-wrap" id="skills-list">
+      <div class="skills-empty">Loading skills…</div>
+    </div>
+  </div>
+
+  <script>
+    const SKILL_ICONS = {
+      'linkedin-company-post': '📤',
+      'human-behaviour':       '🖱️',
+      'typing':                '⌨️',
+      'tagging':               '🏷️',
+    };
+
+    function switchTab(tab) {
+      document.getElementById('pane-platforms').style.display = tab === 'platforms' ? '' : 'none';
+      document.getElementById('pane-skills').style.display    = tab === 'skills'    ? '' : 'none';
+      document.getElementById('tab-platforms').classList.toggle('active', tab === 'platforms');
+      document.getElementById('tab-skills').classList.toggle('active', tab === 'skills');
+      if (tab === 'skills') loadSkills();
+    }
+
+    async function loadSkills() {
+      const el = document.getElementById('skills-list');
+      try {
+        const res = await fetch('http://127.0.0.1:3847/skills');
+        const skills = await res.json();
+        if (!skills.length) { el.innerHTML = '<div class="skills-empty">No skills installed.</div>'; return; }
+        el.innerHTML = skills.map((s, i) => `
+          <div class="skill-card" style="animation-delay:${i * 0.06}s">
+            <div class="skill-icon">${SKILL_ICONS[s.id] || '⚡'}</div>
+            <div class="skill-body">
+              <div class="skill-name">${s.name}</div>
+              <div class="skill-desc">${s.description}</div>
+              <div class="skill-platforms">
+                ${(s.platforms || []).map(p => `<span class="skill-badge">${p}</span>`).join('')}
+              </div>
+            </div>
+            <div class="skill-dot">● active</div>
+          </div>
+        `).join('');
+      } catch (_) {
+        el.innerHTML = '<div class="skills-empty">Start Agent Loop to load skills.</div>';
+      }
+    }
+  </script>
 </body>
 </html>

@@ -1,0 +1,6 @@
+{
+  "name": "linkedin-poster",
+  "description": "Post photo + caption + tag to a LinkedIn company page",
+  "version": "1.0.0",
+  "main": "index.js"
+}

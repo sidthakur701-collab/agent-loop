@@ -1,0 +1,76 @@
+# Agent Loop
+
+Tablon's AI-powered social media browser. An Electron app that runs loops to automate browser-based tasks (LinkedIn posting) and API-based tasks (Eventbrite event date updates) across multiple organizations.
+
+## Requirements
+
+- macOS (Keychain integration is darwin-only today)
+- Node.js 18+
+- npm
+
+## Install
+
+```bash
+git clone <repo-url> agent-loop
+cd agent-loop
+npm install
+npm start
+```
+
+Agent Loop opens with a Hub listing your installed loops on the left and embedded site browsers on the right.
+
+## Configuring loops
+
+Each loop in `loops/*/` ships with `<name>.config.example.json`. Copy it to `<name>.config.json` and fill in your own values, **or** open the Hub and configure via the UI (it writes the same file). Real configs are gitignored so each teammate keeps their own.
+
+### linkedin-poster
+
+Posts daily photo+caption+tag content to a LinkedIn company page.
+
+1. Copy `loops/linkedin-poster/linkedin-poster.config.example.json` → `linkedin-poster.config.json`.
+2. Replace `companyId` and `companyPageUrl` with your LinkedIn admin URL.
+3. Point `sourceFolder` at a folder containing `NAME.txt` + `NAME.jpg` pairs (one per post).
+4. Log into LinkedIn inside the embedded browser, then hit Run.
+
+### eventbrite-date-updater (multi-org, API-driven)
+
+Bulk-updates event dates across one or more Eventbrite organizations via the REST API. No browser session needed.
+
+**One-time setup per org:**
+
+1. Open **Keychain Access** on macOS → File → New Password Item.
+2. **Name** (this becomes the keychain "service"): `<UPPERCASE_LABEL>_EVENTBRITE_ACCOUNT_<orgId>` — e.g. `MARKETING_EVENTBRITE_ACCOUNT_1234567890`.
+3. **Account**: anything descriptive.
+4. **Password**: your Eventbrite private token from https://www.eventbrite.com/platform/api-keys.
+5. Repeat for every org. Agent Loop auto-discovers any keychain entry matching `*_EVENTBRITE_ACCOUNT_<digits>`.
+
+**Optional**: copy `eventbrite-settings.example.json` to `~/Library/Application Support/Agent Loop/eventbrite.json` and curate org labels there. Auto-discovery works without it.
+
+**Run it:**
+
+1. Open Agent Loop → Hub → expand the `eventbrite-date-updater` card.
+2. First Run triggers a macOS Keychain prompt — click **Always Allow**.
+3. Pick an organization from the dropdown → events auto-load.
+4. Filter by title, tick events, set a new date (calendar picker), optionally set a time (empty = preserve each event's existing time-of-day).
+5. Save is automatic. Hit **Run**.
+
+## Architecture
+
+- `main.js` — Electron main process. Spawns the BrowserView shell, runs an HTTP server on `127.0.0.1:3847` for loop commands, manages the loop worker subprocess.
+- `core/` — shared logic: `bridge.js` (Patchright CDP connection), `human.js` (human-like input via `src/human.js`), `loop-worker.js` (subprocess host), `path-executor.js` (walks site-memory paths), `eventbrite-api.js` (REST + Keychain).
+- `loops/<name>/` — one folder per loop, each with `index.js` (`run({bridge, human, shouldStop, params})`), `package.json`, `requirements.json` (UI schema), and optional `<name>.config.json` (user values, gitignored).
+- `skills/<name>/` — composable actions a loop chains together. Each exports `run(page, context, h)`.
+- `site-memories/<domain>.memory.json` — recorded click paths from each site's homepage to its workspace, plus selector fallbacks.
+- `renderer/hub.html` — the loop list + per-loop config UI.
+- `renderer/wizard.html` — guided new-loop builder.
+
+## Secrets policy
+
+Nothing sensitive is committed:
+
+- Eventbrite tokens — live in macOS Keychain, never in the repo.
+- Personal config (LinkedIn company ID, Eventbrite org IDs, source folders, selected event IDs) — `loops/*/*.config.json` is gitignored.
+- Browser sessions, cookies — `session-data/` gitignored.
+- Activity logs — `logs/`, `posted-log.json` gitignored.
+
+If you accidentally commit a token, **rotate it immediately** at the provider and force-push a removal.
