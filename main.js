@@ -612,6 +612,15 @@ function createWindow(platform, url, opts = {}) {
     });
 
     // ── Events for this tab ──
+    // Intercept navigations to platform domains so a click on a LinkedIn link
+    // inside a fresh "+" tab (which is on persist:main / panel partition)
+    // swaps to the persist:linkedin tab where session cookies already exist.
+    // Without this, users get sent to LinkedIn's login page even though
+    // they're already signed in.
+    wc.on('will-navigate', (event, navUrl) => {
+      if (isPanel) return;  // never override navigations inside the Hub panel
+      if (maybeSwapToPlatformPartition(navUrl)) event.preventDefault();
+    });
     wc.on('did-navigate', (_, navUrl) => {
       tab.url = navUrl;
       if (activeTab() === tab) {
@@ -775,63 +784,54 @@ function createWindow(platform, url, opts = {}) {
     sendToolbarState({ muted: wc.isAudioMuted() });
     broadcastWinTabs();
   });
+  // Reusable: if `target` is a known-platform domain and the active tab is
+  // on the wrong session partition (e.g. a fresh "+" tab on persist:main
+  // trying to load LinkedIn), swap the tab in place to one on the right
+  // partition so existing cookies apply. Returns true if a swap happened.
+  // Used by both the address bar (toolbar-navigate) and the will-navigate
+  // interceptor (so <a href> clicks from newtab.html also route correctly).
+  const DOMAIN_TO_PLATFORM = {
+    'linkedin.com':     'linkedin',
+    'eventbrite.com':   'eventbrite',
+    'instagram.com':    'instagram',
+    'facebook.com':     'facebook',
+    'x.com':            'twitter',
+    'twitter.com':      'twitter',
+    'youtube.com':      'youtube',
+    'web.whatsapp.com': 'whatsapp',
+  };
+  function maybeSwapToPlatformPartition(target) {
+    let domain = '';
+    try { domain = new URL(target).hostname.replace(/^www\./, '').toLowerCase(); } catch (_) { return false; }
+    const platformKey = DOMAIN_TO_PLATFORM[domain];
+    if (!platformKey) return false;
+    const desiredPartition = `persist:${platformKey}`;
+    const active = activeTab();
+    if (!active || active.isPanel || active.partition === desiredPartition) return false;
+
+    const titleHint = platformKey.charAt(0).toUpperCase() + platformKey.slice(1);
+    const oldTab = active;
+    const oldIdx = win._activeIdx;
+    const newTab = addTab(target, desiredPartition, titleHint);
+
+    const newIdxBeforeSwap = win._tabs.indexOf(newTab);
+    win._tabs[oldIdx]           = newTab;
+    win._tabs[newIdxBeforeSwap] = oldTab;
+    activateTab(oldIdx);
+    try { win.removeBrowserView(oldTab.contentView); } catch (_) {}
+    try { oldTab.wc.close?.(); } catch (_) {}
+    win._tabs.splice(newIdxBeforeSwap, 1);
+    broadcastWinTabs();
+    return true;
+  }
+
   ipcMain.on('toolbar-navigate', (e, inputUrl) => {
     if (e.sender.id !== tv.id) return;
     let target = inputUrl.trim();
     if (!target.startsWith('http://') && !target.startsWith('https://'))
       target = /\.\w{2,}/.test(target) && !target.includes(' ') ? 'https://' + target : `https://www.google.com/search?q=${encodeURIComponent(target)}`;
 
-    // ── Route known-platform domains to the correct session partition ──
-    // BrowserView partitions are fixed at creation; if the current tab is on
-    // the wrong partition (e.g. user typed linkedin.com in a fresh "+" tab
-    // backed by persist:main), the user appears logged out. Swap to a fresh
-    // tab on the right partition so the existing session cookies apply.
-    let domain = '';
-    try { domain = new URL(target).hostname.replace(/^www\./, '').toLowerCase(); } catch (_) {}
-    const domainToPlatformKey = {
-      'linkedin.com':   'linkedin',
-      'eventbrite.com': 'eventbrite',
-      'instagram.com':  'instagram',
-      'facebook.com':   'facebook',
-      'x.com':          'twitter',
-      'twitter.com':    'twitter',
-      'youtube.com':    'youtube',
-      'web.whatsapp.com': 'whatsapp',
-    };
-    const platformKey = domainToPlatformKey[domain];
-    const desiredPartition = platformKey ? `persist:${platformKey}` : null;
-    const active = activeTab();
-    if (desiredPartition && active && !active.isPanel && active.partition !== desiredPartition) {
-      // ── In-place tab swap ──
-      // Partitions are fixed per BrowserView, but the USER experience should be
-      // "type URL → tab navigates" — not "third tab appears." We:
-      //   1. Create a new BrowserView on the correct partition (addTab pushes it
-      //      to the end of _tabs).
-      //   2. Move the new tab object into the OLD tab's slot in _tabs (so the
-      //      visual tab-pill keeps its position).
-      //   3. Activate the moved tab.
-      //   4. Detach + drop the old (wrong-partition) tab from _tabs.
-      const titleHint = platformKey.charAt(0).toUpperCase() + platformKey.slice(1);
-      const oldTab = active;
-      const oldIdx = win._activeIdx;
-      const newTab = addTab(target, desiredPartition, titleHint);
-
-      // Swap positions: place newTab at oldIdx, push oldTab to where newTab was
-      const newIdxBeforeSwap = win._tabs.indexOf(newTab); // last index
-      win._tabs[oldIdx]            = newTab;
-      win._tabs[newIdxBeforeSwap]  = oldTab;
-
-      // Activate the new tab at the old position
-      activateTab(oldIdx);
-
-      // Drop the old tab (now sitting at newIdxBeforeSwap)
-      try { win.removeBrowserView(oldTab.contentView); } catch (_) {}
-      try { oldTab.wc.close?.(); } catch (_) {}
-      win._tabs.splice(newIdxBeforeSwap, 1);
-      broadcastWinTabs();
-      return;
-    }
-
+    if (maybeSwapToPlatformPartition(target)) return;
     activeWC()?.loadURL(target);
   });
   ipcMain.on('toolbar-new-tab', (e) => {
