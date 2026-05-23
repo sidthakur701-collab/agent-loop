@@ -1424,12 +1424,12 @@ ipcMain.handle('delete-custom-platform', (_, id) => {
 
 
 app.whenReady().then(() => {
-  // Run as an accessory app on macOS — no dock icon, doesn't grab the
-  // foreground when its BrowserView receives CDP synthetic clicks. The user
-  // can still see Loop's windows; they just don't steal focus from whatever
-  // app the user is working in.
+  // Use the standard 'regular' activation policy so Agent Loop appears in
+  // the macOS Dock and Cmd+Tab switcher. (Previously 'accessory' to avoid
+  // CDP synthetic clicks stealing focus, but users couldn't find the app
+  // in the Dock — visibility > focus quirk.)
   if (process.platform === 'darwin' && app.setActivationPolicy) {
-    app.setActivationPolicy('accessory');
+    app.setActivationPolicy('regular');
   }
   const iconPath = path.join(__dirname, 'loop-dock-icon.png');
   if (process.platform === 'darwin' && fs.existsSync(iconPath)) {
