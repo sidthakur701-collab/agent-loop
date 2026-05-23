@@ -8,6 +8,11 @@ posted-log.json
 debug-*.js
 *.png
 *.jpg
+# But DO ship the app brand assets (icon + logos) — teammates need them
+!loop-dock-icon.png
+!loop-logo.png
+!loop-logo-dark.jpg
+!loop-logo-light.jpg
 .wwebjs_cache/
 selector-cache.json
 
