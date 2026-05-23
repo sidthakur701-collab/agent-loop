@@ -4,9 +4,10 @@ Tablon's AI-powered social media browser. An Electron app that runs loops to aut
 
 ## Requirements
 
-- macOS (Keychain integration is darwin-only today)
+- macOS, Windows, or Linux
 - Node.js 18+
 - npm
+- Credential storage: macOS Keychain, Windows Credential Manager, or libsecret (Linux). The app uses [`@napi-rs/keyring`](https://www.npmjs.com/package/@napi-rs/keyring) — no native build step required.
 
 ## Install
 
@@ -38,13 +39,32 @@ Bulk-updates event dates across one or more Eventbrite organizations via the RES
 
 **One-time setup per org:**
 
-1. Open **Keychain Access** on macOS → File → New Password Item.
-2. **Name** (this becomes the keychain "service"): `<UPPERCASE_LABEL>_EVENTBRITE_ACCOUNT_<orgId>` — e.g. `MARKETING_EVENTBRITE_ACCOUNT_1234567890`.
-3. **Account**: anything descriptive.
-4. **Password**: your Eventbrite private token from https://www.eventbrite.com/platform/api-keys.
-5. Repeat for every org. Agent Loop auto-discovers any keychain entry matching `*_EVENTBRITE_ACCOUNT_<digits>`.
+Pick the section for your OS.
 
-**Optional**: copy `eventbrite-settings.example.json` to `~/Library/Application Support/Agent Loop/eventbrite.json` and curate org labels there. Auto-discovery works without it.
+#### macOS
+
+1. Open **Keychain Access** → File → New Password Item.
+2. **Keychain Item Name** and **Where** (both = the keychain "service"): `<UPPERCASE_LABEL>_EVENTBRITE_ACCOUNT_<orgId>` — e.g. `MARKETING_EVENTBRITE_ACCOUNT_1234567890`.
+3. **Account Name**: anything.
+4. **Password**: your Eventbrite private token from https://www.eventbrite.com/platform/api-keys.
+5. Repeat for every org. Agent Loop auto-discovers any entry matching `*_EVENTBRITE_ACCOUNT_<digits>`.
+
+**Optional**: copy `eventbrite-settings.example.json` to `~/Library/Application Support/Agent Loop/eventbrite.json` to curate org labels. Auto-discovery works without it.
+
+#### Windows
+
+1. Open **Control Panel → Credential Manager → Windows Credentials → Add a generic credential**.
+2. **Internet or network address**: `<UPPERCASE_LABEL>_EVENTBRITE_ACCOUNT_<orgId>`
+3. **User name**: `agent-loop` (this is the convention the app reads — keep it exactly).
+4. **Password**: your Eventbrite private token.
+5. Repeat per org.
+6. Auto-discovery isn't supported on Windows, so list each org explicitly in the settings file:
+   - Copy `eventbrite-settings.example.json` to `%APPDATA%\Agent Loop\eventbrite.json`
+   - For each org add `{ "label": "...", "keychainService": "<the name above>", "orgId": "<id>" }`. The optional `keychainAccount` field overrides the default `agent-loop` username.
+
+#### Linux
+
+Same as Windows, but the secret store is libsecret (Seahorse / GNOME Keyring / KWallet). Use `secret-tool store --label="..." service "<NAME>" account "agent-loop"` from the command line, or your distro's keyring GUI. Settings file lives at `~/.config/Agent Loop/eventbrite.json`.
 
 **Run it:**
 

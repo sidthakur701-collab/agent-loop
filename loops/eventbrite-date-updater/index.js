@@ -59,12 +59,18 @@ function loadConfig() {
 }
 
 function userDataDir() {
-  // Mirror Electron's app.getPath('userData') for macOS — productName is
-  // "Agent Loop" per package.json build.productName.
+  // Mirror Electron's app.getPath('userData'). Product name is "Agent Loop"
+  // per package.json build.productName.
   if (process.platform === 'darwin') {
     return path.join(os.homedir(), 'Library', 'Application Support', 'Agent Loop');
   }
-  return path.join(os.homedir(), '.config', 'agent-loop');
+  if (process.platform === 'win32') {
+    const base = process.env.APPDATA || path.join(os.homedir(), 'AppData', 'Roaming');
+    return path.join(base, 'Agent Loop');
+  }
+  // Linux + others — XDG default
+  const xdg = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+  return path.join(xdg, 'Agent Loop');
 }
 
 function loadEventbriteSettings() {
@@ -78,16 +84,33 @@ function loadEventbriteSettings() {
   return raw;
 }
 
-function readKeychainToken(service) {
-  return new Promise((resolve, reject) => {
-    execFile('security', ['find-generic-password', '-s', service, '-w'], (err, stdout, stderr) => {
-      if (err) {
-        const msg = (stderr || err.message || '').toString().trim();
-        return reject(new Error(`Keychain read failed for service "${service}": ${msg.slice(0, 200)}`));
-      }
-      resolve(stdout.toString().replace(/\n$/, ''));
+// Cross-platform credential read.
+//   macOS: shell out to `security` (works with any account name).
+//   Windows / Linux: @napi-rs/keyring with account convention "agent-loop"
+//     (or the per-org override in settings: org.keychainAccount).
+const DEFAULT_KEYRING_ACCOUNT = 'agent-loop';
+
+function readKeychainToken(service, account) {
+  if (process.platform === 'darwin') {
+    return new Promise((resolve, reject) => {
+      execFile('security', ['find-generic-password', '-s', service, '-w'], (err, stdout, stderr) => {
+        if (err) {
+          const msg = (stderr || err.message || '').toString().trim();
+          return reject(new Error(`Keychain read failed for service "${service}": ${msg.slice(0, 200)}`));
+        }
+        resolve(stdout.toString().replace(/\n$/, ''));
+      });
     });
-  });
+  }
+  try {
+    const { Entry } = require('@napi-rs/keyring');
+    const entry = new Entry(service, account || DEFAULT_KEYRING_ACCOUNT);
+    const pwd = entry.getPassword();
+    if (!pwd) return Promise.reject(new Error(`Credential not found: service="${service}", account="${account || DEFAULT_KEYRING_ACCOUNT}"`));
+    return Promise.resolve(pwd);
+  } catch (err) {
+    return Promise.reject(new Error(`Keyring read failed for "${service}": ${err.message}`));
+  }
 }
 
 // Resolve credentials for a specific org. If orgId omitted, fall back to the
@@ -99,7 +122,7 @@ async function getCredentials(orgId) {
     ? s.orgs.find(o => String(o.orgId) === String(orgId))
     : s.orgs[0];
   if (!org) throw new Error(`Eventbrite settings: org "${orgId}" not found`);
-  const token = await readKeychainToken(org.keychainService);
+  const token = await readKeychainToken(org.keychainService, org.keychainAccount);
   return { token, orgId: org.orgId, label: org.label };
 }
 

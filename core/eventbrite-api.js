@@ -53,11 +53,20 @@ function migrateLegacy(raw) {
   return raw;
 }
 
-// ── Keychain helpers ─────────────────────────────────────────────────────────
-function readKeychain(service) {
-  if (process.platform !== 'darwin') {
-    return Promise.reject(new Error('Keychain access only supported on macOS'));
-  }
+// ── Keychain helpers (cross-platform) ────────────────────────────────────────
+// macOS: use the `security` CLI (works with the user's existing entries
+//        regardless of what account name they used).
+// Windows / Linux: use @napi-rs/keyring (Windows Credential Manager / libsecret).
+//        Teammates create credentials with account = "agent-loop" by convention,
+//        OR override the account per-org via settings (org.keychainAccount).
+//
+// Auto-discovery (dumpEventbriteServices) is darwin-only — there's no portable
+// "list all credentials matching a pattern" on Windows. Non-macOS users must
+// list orgs explicitly in {userData}/eventbrite.json.
+
+const DEFAULT_KEYRING_ACCOUNT = 'agent-loop';
+
+function readKeychainViaSecurity(service) {
   return new Promise((resolve, reject) => {
     execFile('security', ['find-generic-password', '-s', service, '-w'], (err, stdout, stderr) => {
       if (err) return reject(new Error(`Keychain read failed for "${service}": ${(stderr || err.message).toString().trim().slice(0, 200)}`));
@@ -66,14 +75,40 @@ function readKeychain(service) {
   });
 }
 
-function keychainEntryExists(service) {
-  return new Promise((resolve) => {
-    execFile('security', ['find-generic-password', '-s', service], (err) => resolve(!err));
-  });
+function readKeychainViaKeyring(service, account = DEFAULT_KEYRING_ACCOUNT) {
+  try {
+    const { Entry } = require('@napi-rs/keyring');
+    const entry = new Entry(service, account);
+    const pwd = entry.getPassword();
+    if (!pwd) return Promise.reject(new Error(`Credential not found: service="${service}", account="${account}"`));
+    return Promise.resolve(pwd);
+  } catch (err) {
+    return Promise.reject(new Error(`Keyring read failed for "${service}": ${err.message}`));
+  }
+}
+
+function readKeychain(service, account) {
+  if (process.platform === 'darwin') return readKeychainViaSecurity(service);
+  return readKeychainViaKeyring(service, account);
+}
+
+function keychainEntryExists(service, account) {
+  if (process.platform === 'darwin') {
+    return new Promise((resolve) => {
+      execFile('security', ['find-generic-password', '-s', service], (err) => resolve(!err));
+    });
+  }
+  try {
+    const { Entry } = require('@napi-rs/keyring');
+    const entry = new Entry(service, account || DEFAULT_KEYRING_ACCOUNT);
+    return Promise.resolve(!!entry.getPassword());
+  } catch (_) {
+    return Promise.resolve(false);
+  }
 }
 
 // Scan login keychain for services matching `*_EVENTBRITE_ACCOUNT_<digits>`.
-// Returns [{ keychainService, orgId, label }]
+// macOS only — Windows/Linux users must list orgs in the settings file.
 function dumpEventbriteServices() {
   if (process.platform !== 'darwin') return Promise.resolve([]);
   return new Promise((resolve) => {
@@ -113,7 +148,7 @@ async function listOrgsWithStatus() {
   const orgs = await listOrgs();
   const out = [];
   for (const o of orgs) {
-    out.push({ ...o, keychainEntryFound: await keychainEntryExists(o.keychainService) });
+    out.push({ ...o, keychainEntryFound: await keychainEntryExists(o.keychainService, o.keychainAccount) });
   }
   return out;
 }
@@ -168,7 +203,7 @@ async function apiFetch(urlPath, opts, { token }) {
 async function listEvents({ orgId, futureOnly = true, pageSize = 200 } = {}) {
   if (!orgId) throw new Error('listEvents: orgId is required');
   const org = await getOrg(orgId);
-  const token = await readKeychain(org.keychainService);
+  const token = await readKeychain(org.keychainService, org.keychainAccount);
 
   const params = new URLSearchParams({
     order_by:  'start_asc',
@@ -208,7 +243,7 @@ async function listEvents({ orgId, futureOnly = true, pageSize = 200 } = {}) {
 // keychain reader and doesn't go through this module at runtime).
 async function getToken(orgId) {
   const org = await getOrg(orgId);
-  return readKeychain(org.keychainService);
+  return readKeychain(org.keychainService, org.keychainAccount);
 }
 
 module.exports = {
