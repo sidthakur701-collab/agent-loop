@@ -3,12 +3,12 @@
 //
 // Config (eventbrite-date-updater.config.json):
 //   {
-//     "eventIds":        ["123...", "456..."],   // chosen in the wizard
-//     "newDate":         "June 15 2026 6pm",     // any format
+//     "orgId":           "1234567890",           // which org's token to use
+//     "eventIds":        ["123...", "456..."],   // chosen in the Hub picker
+//     "newDate":         "2026-06-15",           // YYYY-MM-DD or any parseable form
+//     "newTime":         "18:00",                // optional; empty preserves each event's time-of-day
 //     "speed":           "slow",
-//     "maxEventsPerRun": "",                     // optional cap
-//     "dryRun":          "false",                // "true" = list only
-//     "titleFilter":     ""                      // legacy fallback (substring match)
+//     "maxEventsPerRun": ""                      // optional cap
 //   }
 //
 // Credentials come from the main-process eventbrite-api module (reads
@@ -185,39 +185,6 @@ async function apiFetch(urlPath, opts, { token }) {
   return text ? JSON.parse(text) : {};
 }
 
-async function listOrgEvents({ token, orgId }) {
-  // Eventbrite's start_date.range_start filter rejects every format we tried;
-  // status filter also leaks completed events. Filter client-side.
-  const params = new URLSearchParams({
-    order_by:  'start_asc',
-    page_size: '200',
-  });
-  const all = [];
-  let continuation = null;
-  for (let i = 0; i < 20; i++) {
-    if (continuation) params.set('continuation', continuation);
-    const data = await apiFetch(`/organizations/${orgId}/events/?${params.toString()}`, {}, { token });
-    for (const e of data.events || []) {
-      all.push({
-        id:       e.id,
-        title:    e.name?.text || `(event ${e.id})`,
-        startUtc: e.start?.utc,
-        endUtc:   e.end?.utc,
-        timezone: e.start?.timezone,
-        status:   e.status,
-      });
-    }
-    if (!data.pagination?.has_more_items || !data.pagination?.continuation) break;
-    continuation = data.pagination.continuation;
-  }
-  const nowMs = Date.now();
-  const excluded = new Set(['ended', 'completed', 'canceled']);
-  return all.filter(e =>
-    !excluded.has(e.status) &&
-    (!e.startUtc || new Date(e.startUtc).getTime() >= nowMs)
-  );
-}
-
 // Per-event datetime mutation.
 //
 // newDateStr — required, "YYYY-MM-DD"
@@ -306,44 +273,20 @@ async function run({ shouldStop, params = {} } = {}) {
   // Time is optional. Empty → preserve each event's existing time-of-day.
   const newTimeStr = (cfg.newTime || '').trim() || null;
 
-  // Dry-run still honored if set in the config file (hidden from UI).
-  const dryRun      = String(cfg.dryRun) === 'true';
-  const titleFilter = (cfg.titleFilter || '').trim().toLowerCase();
-
   console.log(`\n[eventbrite-date-updater] ──────────────`);
   console.log(`[eventbrite-date-updater] New date:  ${newDateStr}`);
   console.log(`[eventbrite-date-updater] New time:  ${newTimeStr ?? "(preserve each event's current time-of-day)"}`);
-  console.log(`[eventbrite-date-updater] Dry run:   ${dryRun}`);
   console.log(`[eventbrite-date-updater] Speed:     ${cfg.speed || 'slow'}`);
 
   const creds = await getCredentials(cfg.orgId);
   console.log(`[eventbrite-date-updater] Org:       ${creds.label} (${creds.orgId})\n`);
 
-  // Source: explicit eventIds (from wizard) take priority. Fallback to a
-  // title-substring filter over the full org listing.
-  let targets;
-  if (Array.isArray(cfg.eventIds) && cfg.eventIds.length) {
-    targets = cfg.eventIds.map(id => ({ id, title: `(event ${id})` }));
-    console.log(`[loop] ${targets.length} events selected from config`);
-  } else {
-    console.log('[loop] No eventIds in config — fetching org listing for filter match');
-    const all = await listOrgEvents(creds);
-    targets = titleFilter
-      ? all.filter(e => (e.title || '').toLowerCase().includes(titleFilter))
-      : all;
-    console.log(`[loop] ${targets.length}/${all.length} events match`);
+  if (!Array.isArray(cfg.eventIds) || !cfg.eventIds.length) {
+    throw new Error('eventbrite-date-updater: cfg.eventIds is empty — pick events in the Hub first');
   }
+  const targets = cfg.eventIds.map(id => ({ id, title: `(event ${id})` }));
+  console.log(`[loop] ${targets.length} events selected from config`);
   targets.forEach(e => console.log(`  • ${e.title}  (${e.id})`));
-
-  if (!targets.length) {
-    console.log('\n[loop] nothing to do');
-    return { matched: 0, updated: 0 };
-  }
-  if (dryRun) {
-    console.log('\n[dry-run] not editing.');
-    writeRunLog({ status: 'dry-run', matched: targets.length });
-    return { matched: targets.length, updated: 0, dryRun: true };
-  }
 
   let consecFails  = 0;
   let totalSkipped = 0;
