@@ -1,6 +1,0 @@
-{
-  "name": "eventbrite-change-date",
-  "description": "Open an event's edit page, replace the start date (and optionally end date) with a normalized value, then save.",
-  "version": "1.0.0",
-  "main": "index.js"
-}

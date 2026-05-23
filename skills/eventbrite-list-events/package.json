@@ -1,6 +1,0 @@
-{
-  "name": "eventbrite-list-events",
-  "description": "Scrape the Eventbrite organizer events admin page and return a list of {id, title, manageUrl} for every owned event.",
-  "version": "1.0.0",
-  "main": "index.js"
-}
