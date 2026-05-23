@@ -946,43 +946,6 @@ async function handleCommand(cmd) {
     return { queued: true, filename: payload.filename };
   }
 
-  if (action === "show_hud") {
-    openHUD();
-    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.showInactive();
-    return { ok: true };
-  }
-
-  if (action === "hud_update") {
-    if (!hudWindow || hudWindow.isDestroyed()) {
-      openHUD();
-      hudWindow.webContents.once('did-finish-load', () => hudSend(payload));
-    } else {
-      hudSend(payload);
-    }
-    return { ok: true };
-  }
-
-  if (action === "loop_control") {
-    return { paused: loopControl.paused, stop: loopControl.stop };
-  }
-
-  if (action === "reload_hud") {
-    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.webContents.reload();
-    return { ok: true };
-  }
-
-  if (action === "pause_loop") {
-    loopControl.paused = true;
-    hudSend({ type: 'paused' });
-    return { ok: true, paused: true };
-  }
-
-  if (action === "resume_loop") {
-    loopControl.paused = false;
-    hudSend({ type: 'resumed' });
-    return { ok: true, paused: false };
-  }
-
   if (action === "get_csrf") {
     const ses = session.fromPartition('persist:linkedin');
     const cookies = await ses.cookies.get({ url: 'https://www.linkedin.com' });
@@ -1329,130 +1292,6 @@ ipcMain.handle('wizard-choose-folder', async () => {
 });
 
 // ── Loop control state (read by post-loop via HTTP) ───────────────
-const loopControl = { paused: false, stop: false };
-
-// ── HUD overlay window ────────────────────────────────────────────
-// Set to false to globally disable the HUD overlay + on-page pill.
-const HUD_ENABLED = false;
-let hudWindow = null;
-
-function openHUD() {
-  if (!HUD_ENABLED) return;
-  if (hudWindow && !hudWindow.isDestroyed()) { hudWindow.focus(); return; }
-
-  const { screen: electronScreen } = require('electron');
-  const { width } = electronScreen.getPrimaryDisplay().workAreaSize;
-  const HUD_W = 480, HUD_H = 58;
-
-  const { height: screenH } = electronScreen.getPrimaryDisplay().workAreaSize;
-
-  hudWindow = new BrowserWindow({
-    title: 'Agent Loop',
-    width: HUD_W, height: HUD_H,
-    x: Math.round((width - HUD_W) / 2),
-    y: screenH - HUD_H - 24,
-    frame: false, transparent: true,
-    alwaysOnTop: true, resizable: false,
-    skipTaskbar: true, hasShadow: false,
-    focusable: false,
-    // `type: 'panel'` is the canonical macOS pattern for floating overlays —
-    // the window NEVER becomes the key window, so every click on it is
-    // dispatched to webContents without consuming activation. Replaces the
-    // older `acceptFirstMouse` workaround which only catches the first click.
-    type: process.platform === 'darwin' ? 'panel' : undefined,
-    acceptFirstMouse: true,
-    show: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'hud-preload.js'),
-      contextIsolation: true,
-    },
-  });
-  hudWindow.setAlwaysOnTop(true, 'floating');
-  hudWindow.setVisibleOnAllWorkspaces(false, { visibleOnFullScreen: false });
-  hudWindow.once('ready-to-show', () => hudWindow.showInactive());
-  hudWindow.loadFile(path.join(__dirname, 'renderer', 'hud-overlay.html'));
-  hudWindow.on('closed', () => { hudWindow = null; hudVisible = false; broadcastHudState(); });
-  hudVisible = true;
-  setTimeout(() => broadcastHudState(), 500); // give toolbar time to load
-}
-
-// ── HUD toggle — triggered by –/+ button in toolbar ──────────────────
-let hudVisible = false;
-
-function broadcastHudState() {
-  for (const tv of allToolbars) {
-    if (tv.isDestroyed()) { allToolbars.delete(tv); continue; }
-    try { tv.send('hud-state', { visible: hudVisible }); } catch (_) {}
-  }
-}
-
-ipcMain.on('hud-toggle', () => {
-  if (hudVisible) {
-    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.hide();
-    hudVisible = false;
-  } else {
-    if (hudWindow && !hudWindow.isDestroyed()) hudWindow.showInactive();
-    else openHUD();
-    hudVisible = true;
-  }
-  broadcastHudState();
-});
-
-// ── HUD minimize → small pill pinned to active Loop window's bottom-right ──
-
-
-function broadcastToLoopPages(channel, data) {
-  // Platform tabs (LinkedIn, Instagram, etc.)
-  for (const w of Object.values(windows)) {
-    if (!w || w.isDestroyed()) continue;
-    for (const tab of (w._tabs || [])) {
-      try { if (!tab.wc.isDestroyed()) tab.wc.send(channel, data); } catch (_) {}
-    }
-  }
-  // Hub window (shown when no platform is open)
-  try { if (hubWindow && !hubWindow.isDestroyed()) hubWindow.webContents.send(channel, data); } catch (_) {}
-}
-
-ipcMain.on('hud-minimize-pill', () => {
-  if (!hudWindow || hudWindow.isDestroyed()) return;
-  hudWindow.hide();
-  broadcastToLoopPages('hud-pill-show');
-});
-
-ipcMain.on('hud-restore-from-page', () => {
-  broadcastToLoopPages('hud-pill-hide');
-  if (hudWindow && !hudWindow.isDestroyed()) {
-    hudWindow.showInactive();
-    hudWindow.webContents.send('hud-restore');
-  } else {
-    openHUD();
-  }
-});
-
-ipcMain.on('hud-hide', () => {
-  if (hudWindow && !hudWindow.isDestroyed()) hudWindow.hide();
-  hudVisible = false; broadcastHudState();
-});
-ipcMain.on('hud-show', () => {
-  if (hudWindow && !hudWindow.isDestroyed()) hudWindow.showInactive();
-  else openHUD();
-  hudVisible = true; broadcastHudState();
-});
-
-function hudSend(data) {
-  if (hudWindow && !hudWindow.isDestroyed())
-    hudWindow.webContents.send('hud-update', data);
-}
-
-ipcMain.on('hud-control', (_, action) => {
-  if (action === 'start') {
-    hudSend({ type: 'cli_hint' }); // HUD shows the CLI instruction
-  }
-  if (action === 'pause')  { loopControl.paused = true;  hudSend({ type: 'paused' });  }
-  if (action === 'resume') { loopControl.paused = false; hudSend({ type: 'resumed' }); }
-  if (action === 'stop')   { loopControl.stop = true;    hudSend({ type: 'stopped' }); }
-});
-
 // ── Hub window (platform selector) ───────────────────────────────
 let hubWindow = null;
 
@@ -1588,7 +1427,7 @@ app.whenReady().then(() => {
   // Run as an accessory app on macOS — no dock icon, doesn't grab the
   // foreground when its BrowserView receives CDP synthetic clicks. The user
   // can still see Loop's windows; they just don't steal focus from whatever
-  // app the user is working in. HUD (panel-type window) stays visible.
+  // app the user is working in.
   if (process.platform === 'darwin' && app.setActivationPolicy) {
     app.setActivationPolicy('accessory');
   }
@@ -1604,20 +1443,11 @@ app.whenReady().then(() => {
   const SPLASH_SEEN_FILE = path.join(__dirname, 'session-data', 'splash-seen');
   const splashSeen = fs.existsSync(SPLASH_SEEN_FILE);
 
-  // Shared "after splash" routine — opens one main window with the Panel as
-  // the leftmost tab, then sets up the HUD pill. Platforms the user opens
-  // from the panel are added as additional tabs in this same window.
+  // Shared "after splash" routine — opens one main window with the Hub panel
+  // as the leftmost tab. Platforms the user opens from the panel are added as
+  // additional tabs in this same window.
   function enterLoop() {
     createWindow('main', null, { panel: true, title: 'Agent Loop' });
-    if (HUD_ENABLED) {
-      setTimeout(() => {
-        openHUD();
-        setTimeout(() => {
-          if (hudWindow && !hudWindow.isDestroyed()) hudWindow.hide();
-          broadcastToLoopPages('hud-pill-show');
-        }, 800);
-      }, 3000);
-    }
   }
 
   if (splashSeen) {

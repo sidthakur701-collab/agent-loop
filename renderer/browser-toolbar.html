@@ -579,18 +579,6 @@
         <svg viewBox="0 0 24 24"><path d="M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z"/></svg>
       </button>
 
-      <div class="sep"></div>
-
-      <!-- HUD toggle — –/+ (hidden: HUD is disabled) -->
-      <button class="icon-btn" id="hudToggleBtn" title="Hide HUD" style="
-        width:26px; height:26px; border-radius:50%;
-        border:1px solid rgba(74,222,128,0.22);
-        color:rgba(74,222,128,0.6);
-        font-size:15px; font-weight:300; font-family:-apple-system,sans-serif;
-        line-height:1;
-        display: none;
-      ">–</button>
-
     </div>
   </div>
 
@@ -649,7 +637,6 @@
     const tabStrip     = document.getElementById('tabStrip');
     const newTabBtn    = document.getElementById('newTabBtn');
     const progressBar  = document.getElementById('progressBar');
-    const hudToggleBtn = document.getElementById('hudToggleBtn');
 
     // ── Progress bar ──────────────────────────────────────────────
     function startProgress() {
@@ -898,17 +885,6 @@
     reloadBtn.addEventListener('click',  () => window.loopToolbar?.reload());
     devtoolsBtn.addEventListener('click',() => window.loopToolbar?.openDevTools());
     newTabBtn.addEventListener('click',  () => window.loopToolbar?.newTab());
-
-    // ── HUD toggle ────────────────────────────────────────────────
-    hudToggleBtn.addEventListener('click', () => window.loopToolbar?.hudToggle());
-    window.loopToolbar?.onHudState(({ visible }) => {
-      hudToggleBtn.textContent = visible ? '–' : '+';
-      hudToggleBtn.title = visible ? 'Hide HUD' : 'Show HUD';
-      hudToggleBtn.style.color = visible
-        ? 'rgba(74,222,128,0.6)' : 'rgba(255,255,255,0.3)';
-      hudToggleBtn.style.borderColor = visible
-        ? 'rgba(74,222,128,0.22)' : 'rgba(255,255,255,0.12)';
-    });
 
     // ── Find in page ──────────────────────────────────────────────
     function openFind() {

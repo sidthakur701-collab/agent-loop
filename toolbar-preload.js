@@ -14,6 +14,4 @@ contextBridge.exposeInMainWorld('loopToolbar', {
   focusTab:     (platform) => ipcRenderer.send('toolbar-focus-tab', platform),
   closeTab:     (platform) => ipcRenderer.send('toolbar-close-tab', platform),
   onTabs:       (cb) => ipcRenderer.on('toolbar-tabs', (_, tabs) => cb(tabs)),
-  hudToggle:    () => ipcRenderer.send('hud-toggle'),
-  onHudState:   (cb) => ipcRenderer.on('hud-state', (_, s) => cb(s)),
 });
