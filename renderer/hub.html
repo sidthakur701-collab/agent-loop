@@ -514,6 +514,7 @@
     ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.06); border-radius: 4px; }
     ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }
   </style>
+  <script src="shared/utils.js"></script>
 </head>
 <body>
 
@@ -705,8 +706,7 @@
 
     function openSiteForLogin(domain) {
       // Map domain → platform key that openPlatform expects
-      const platformMap = { 'linkedin.com': 'linkedin', 'eventbrite.com': 'eventbrite', 'instagram.com': 'instagram', 'facebook.com': 'facebook', 'x.com': 'twitter', 'youtube.com': 'youtube' };
-      const key = platformMap[domain] || domain.split('.')[0];
+      const key = platformKeyForDomain(domain);
       if (window.loop?.openPlatform) window.loop.openPlatform(key);
     }
 
@@ -1198,7 +1198,8 @@
       }
     }
 
-    function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' })[c]); }
+    // Shared helpers loaded from renderer/shared/utils.js
+    const { esc, platformKeyForDomain } = window.AgentLoopShared;
 
     async function saveLoopConfig(name, opts = {}) {
       const card = document.querySelector(`[data-loop="${name}"]`);
@@ -1266,8 +1267,7 @@
 
       // Pre-flight 2: is the site tab actually OPEN in the browser?
       // The loop attaches to a live page via Patchright; a cookie alone isn't enough.
-      const platformMap = { 'linkedin.com': 'linkedin', 'eventbrite.com': 'eventbrite', 'instagram.com': 'instagram', 'facebook.com': 'facebook', 'x.com': 'twitter', 'youtube.com': 'youtube' };
-      const platformKey = platformMap[domain] || (domain || '').split('.')[0];
+      const platformKey = platformKeyForDomain(domain);
       if (platformKey) {
         try {
           const tabStatus = await fetch(LOOP_API + '/command', {

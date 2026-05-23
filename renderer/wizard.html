@@ -436,6 +436,7 @@
     }
     ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.12); }
   </style>
+  <script src="shared/utils.js"></script>
 </head>
 <body>
   <div class="shell">
@@ -646,9 +647,10 @@
           if (uc === 'post-to-company-page') {
             state.data.actions = ['linkedin-upload-image', 'linkedin-tag-person', 'linkedin-type-caption', 'linkedin-click-post'];
           } else if (uc === 'change-event-date') {
-            // Listing scrape is a prefetch; per-event edit is the action.
-            state.data.actions = ['eventbrite-change-date'];
-            state.data.prefetchActions = ['eventbrite-list-events'];
+            // API-driven: the eventbrite-date-updater loop calls the REST API
+            // directly, no browser skills needed.
+            state.data.actions = [];
+            state.data.prefetchActions = [];
           } else {
             state.data.actions = [];
           }
@@ -1067,9 +1069,6 @@
             eventIds:        d.source.eventIds || [],
             speed:           d.settings.speed || 'slow',
             maxEventsPerRun: d.settings.limit ? String(d.settings.limit) : '',
-            dryRun:          'false',
-            skills:          ['eventbrite-change-date'],
-            prefetchSkills:  [],   // API path: no DOM scrape needed
           };
           const r = await fetch(LOOP_API + '/loop/config/save', {
             method: 'POST',
@@ -1122,7 +1121,8 @@
     }
 
     // ── Utils ──────────────────────────────────────────────────────
-    function esc(s) { return String(s || '').replace(/"/g, '&quot;').replace(/</g, '&lt;'); }
+    // esc() comes from shared/utils.js (stronger version — escapes 5 chars).
+    const { esc } = window.AgentLoopShared;
     function prettifyName(s) {
       return s.replace(/^linkedin-/, '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
     }
