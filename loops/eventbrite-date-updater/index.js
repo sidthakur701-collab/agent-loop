@@ -25,6 +25,9 @@ const { execFile } = require('child_process');
 const runtime = require('../../core/loop-runtime');
 
 const STEP_TIMEOUT     = 60000;
+// Retry budgets — bail on systemic failures (token revoked, API down, bad
+// orgId in config) instead of spamming the Eventbrite API. Same shape as
+// linkedin-poster; tuned for API failures rather than DOM scrape failures.
 const MAX_CONSEC_FAILS = 3;
 const MAX_TOTAL_SKIPS  = 6;
 
@@ -161,6 +164,12 @@ function normalizeDate(input) {
 }
 
 // ── Eventbrite REST helpers (subprocess copy of core/eventbrite-api.js) ──────
+// Why a copy: this loop runs in a forked Node subprocess (core/loop-worker.js).
+// It cannot `require('electron')`, which means it cannot use core/eventbrite-api.js
+// (that file calls app.getPath('userData')). The functions below intentionally
+// mirror the core module but reach the userData dir via a manual path build
+// (see userDataDir() above) and the keychain via @napi-rs/keyring + `security`.
+// Keep the two implementations in sync when changing API behaviour.
 async function apiFetch(urlPath, opts, { token }) {
   const url = urlPath.startsWith('http') ? urlPath : `${API_BASE}${urlPath}`;
   const res = await fetch(url, {

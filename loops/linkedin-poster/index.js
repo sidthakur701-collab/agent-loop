@@ -11,6 +11,11 @@ const pathExecutor = require('../../core/path-executor');
 const runtime      = require('../../core/loop-runtime');
 
 const STEP_TIMEOUT     = 20000;
+// Retry budgets — keep the loop running through transient hiccups (network
+// jitter, one bad profile) but bail when failures suggest a systemic break
+// (LinkedIn changed its UI, account got rate-limited, login expired).
+// MAX_CONSEC_FAILS catches the "everything is broken NOW" case;
+// MAX_TOTAL_SKIPS catches the slow-decay case where every 3rd post fails.
 const MAX_CONSEC_FAILS = 3;
 const MAX_TOTAL_SKIPS  = 6;
 

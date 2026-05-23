@@ -999,6 +999,9 @@
 
     // ── Auto-save plumbing ────────────────────────────────────────
     const _saveTimers = new Map();      // loopName → setTimeout id
+    // 600ms: long enough to coalesce a typing burst into one save, short enough
+    // that a user clicking Run a moment after the last keystroke isn't surprised
+    // by stale data. Run-also-saves still wins the race if the user is faster.
     const _saveDebounceMs = 600;
     function scheduleAutoSave(loopName) {
       const existing = _saveTimers.get(loopName);
