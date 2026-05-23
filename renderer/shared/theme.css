@@ -1,0 +1,35 @@
+/* renderer/shared/theme.css — shared dark theme for the Hub + Wizard pages.
+ *
+ * NOTE: not all renderer pages use these vars. The smaller pages (history,
+ * logs, shortcuts, browser-toolbar, splash, etc.) have their own slightly
+ * different palettes — that's a design choice, not duplication. A future
+ * unified design pass would migrate them; see project memo
+ * "agent-loop deferred cleanup decisions" → "CSS theme extraction — deferred".
+ */
+
+:root {
+  /* Base */
+  --bg:           #060e07;
+  --bg-elev:      #0c1810;
+  --bg-card:      rgba(255,255,255,0.03);
+  --border:       rgba(255,255,255,0.08);
+  --border-focus: rgba(120,200,90,0.45);
+
+  /* Text */
+  --text:         rgba(255,255,255,0.92);
+  --text-muted:   rgba(255,255,255,0.55);
+  --text-dim:     rgba(255,255,255,0.32);
+
+  /* Brand greens */
+  --green:        #8cd23c;
+  --green-dim:    rgba(140,210,60,0.12);
+  --green-strong: rgba(140,210,60,0.85);
+
+  /* Status */
+  --red:          #ff6b6b;
+
+  /* Geometry */
+  --radius-sm:    8px;
+  --radius:       12px;
+  --radius-lg:    16px;
+}
