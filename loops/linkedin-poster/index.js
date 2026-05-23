@@ -8,29 +8,19 @@ const fs   = require('fs');
 const path = require('path');
 
 const pathExecutor = require('../../core/path-executor');
+const runtime      = require('../../core/loop-runtime');
 
 const STEP_TIMEOUT     = 20000;
 const MAX_CONSEC_FAILS = 3;
 const MAX_TOTAL_SKIPS  = 6;
 
-// ── Lock file ────────────────────────────────────────────────────────────────
-const LOCK_FILE = path.join(__dirname, '.linkedin-poster.lock');
-if (fs.existsSync(LOCK_FILE)) {
-  const pid = fs.readFileSync(LOCK_FILE, 'utf8').trim();
-  let alive = false;
-  try { process.kill(Number(pid), 0); alive = true; } catch (_) {}
-  if (alive) {
-    console.error(`🔒 linkedin-poster already running (PID ${pid})`);
-    process.exit(1);
-  }
-  fs.unlinkSync(LOCK_FILE);
-}
-fs.writeFileSync(LOCK_FILE, String(process.pid));
-process.on('exit', () => { try { fs.unlinkSync(LOCK_FILE); } catch (_) {} });
+// Acquire lock + register exit cleanup (see core/loop-runtime.js)
+try { runtime.acquireLock('linkedin-poster', __dirname); }
+catch (e) { console.error(e.message); process.exit(1); }
 
 // ── Config + log helpers ─────────────────────────────────────────────────────
 const TODAY      = new Date().toISOString().slice(0, 10);
-const LOGS_DIR   = path.join(__dirname, '..', '..', 'logs');
+const LOGS_DIR   = runtime.LOGS_DIR;
 const ATTEMPTED  = path.join(LOGS_DIR, `.loop-attempted-${TODAY}.json`);
 
 // Prune yesterday's attempted files
@@ -89,15 +79,7 @@ function markPosted(url, name, folder, verified, file) {
   fs.writeFileSync(file, JSON.stringify(data, null, 2));
   console.log(`[log] Saved${verified ? '' : ' (UNVERIFIED)'}: ${name}`);
 }
-function writeRunLog(entry) {
-  const f = path.join(LOGS_DIR, 'run-log.json');
-  fs.mkdirSync(LOGS_DIR, { recursive: true });
-  let data = { runs: [] };
-  try { if (fs.existsSync(f)) data = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) {}
-  data.runs.unshift({ ...entry, ts: new Date().toISOString() });
-  if (data.runs.length > 500) data.runs = data.runs.slice(0, 500);
-  fs.writeFileSync(f, JSON.stringify(data, null, 2));
-}
+const writeRunLog = (entry) => runtime.appendRunLog('run-log.json', entry);
 
 // ── .txt parsing ─────────────────────────────────────────────────────────────
 function parseTxt(file) {
@@ -170,12 +152,8 @@ async function scrollFeed(page, h) {
 }
 
 // ── Skill runner ─────────────────────────────────────────────────────────────
-function safeStep(label, fn, ms = STEP_TIMEOUT) {
-  return Promise.race([
-    fn(),
-    new Promise((_, rej) => setTimeout(() => rej(new Error(`TIMEOUT: ${label} (${ms}ms)`)), ms)),
-  ]);
-}
+// safeStep — wrap promise in a per-step timeout (see core/loop-runtime.js)
+const safeStep = (label, fn, ms = STEP_TIMEOUT) => runtime.safeStep(label, fn, ms);
 
 async function runSkills(page, context, skills, h) {
   // NOTE: no shouldStop check between skills — once a profile is in flight, we

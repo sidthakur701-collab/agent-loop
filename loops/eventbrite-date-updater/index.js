@@ -22,35 +22,19 @@ const path = require('path');
 const os   = require('os');
 const { execFile } = require('child_process');
 
+const runtime = require('../../core/loop-runtime');
+
 const STEP_TIMEOUT     = 60000;
 const MAX_CONSEC_FAILS = 3;
 const MAX_TOTAL_SKIPS  = 6;
 
 const API_BASE = 'https://www.eventbriteapi.com/v3';
 
-// ── Lock file ────────────────────────────────────────────────────────────────
-const LOCK_FILE = path.join(__dirname, '.eventbrite-date-updater.lock');
-if (fs.existsSync(LOCK_FILE)) {
-  const pid = fs.readFileSync(LOCK_FILE, 'utf8').trim();
-  let alive = false;
-  try { process.kill(Number(pid), 0); alive = true; } catch (_) {}
-  if (alive) { console.error(`🔒 eventbrite-date-updater already running (PID ${pid})`); process.exit(1); }
-  fs.unlinkSync(LOCK_FILE);
-}
-fs.writeFileSync(LOCK_FILE, String(process.pid));
-process.on('exit', () => { try { fs.unlinkSync(LOCK_FILE); } catch (_) {} });
+// Acquire lock + register exit cleanup (rejects with friendly message on collision)
+try { runtime.acquireLock('eventbrite-date-updater', __dirname); }
+catch (e) { console.error(e.message); process.exit(1); }
 
-// ── Logs ─────────────────────────────────────────────────────────────────────
-const LOGS_DIR = path.join(__dirname, '..', '..', 'logs');
-function writeRunLog(entry) {
-  const f = path.join(LOGS_DIR, 'eventbrite-run-log.json');
-  fs.mkdirSync(LOGS_DIR, { recursive: true });
-  let data = { runs: [] };
-  try { if (fs.existsSync(f)) data = JSON.parse(fs.readFileSync(f, 'utf8')); } catch (_) {}
-  data.runs.unshift({ ...entry, ts: new Date().toISOString() });
-  if (data.runs.length > 500) data.runs = data.runs.slice(0, 500);
-  fs.writeFileSync(f, JSON.stringify(data, null, 2));
-}
+const writeRunLog = (entry) => runtime.appendRunLog('eventbrite-run-log.json', entry);
 
 // ── Config + credentials ─────────────────────────────────────────────────────
 function loadConfig() {
@@ -284,12 +268,14 @@ async function updateEventDate(eventId, { newDateStr, newTimeStr }, { token }) {
 }
 
 // ── Pauses ───────────────────────────────────────────────────────────────────
+// Per-loop speed bands — Eventbrite is API-only so we can move faster than
+// the LinkedIn loop. `jitter()` and timeout helpers come from core/loop-runtime.
 const SPEED = {
   fast: { min: 0,     max: 5000  },
   mid:  { min: 15000, max: 30000 },
   slow: { min: 45000, max: 90000 },
 };
-function jitter(min, max) { return new Promise(r => setTimeout(r, min + Math.random() * (max - min))); }
+const jitter = runtime.jitter;
 
 // ── Main ─────────────────────────────────────────────────────────────────────
 async function run({ shouldStop, params = {} } = {}) {
