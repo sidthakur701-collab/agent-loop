@@ -225,6 +225,52 @@
       'tagging':               '🏷️',
     };
 
+    // ── Platform login filter ────────────────────────────────────
+    // Only show built-in platform cards the user is actually logged into.
+    // Cards default to hidden so they can't flicker visible before the
+    // login check resolves. Custom platforms (loaded separately) are
+    // never filtered — the user added them, they know what's there.
+    const PLATFORM_DOMAINS = {
+      linkedin:  'linkedin.com',
+      instagram: 'instagram.com',
+      facebook:  'facebook.com',
+      twitter:   'x.com',
+      youtube:   'youtube.com',
+    };
+    (async function filterPlatformsByLogin() {
+      // Hide everything first
+      Object.keys(PLATFORM_DOMAINS).forEach(k => {
+        const c = document.querySelector(`.card.${k}`);
+        if (c) c.style.display = 'none';
+      });
+      // Then unhide any with loggedIn === true
+      const checks = Object.entries(PLATFORM_DOMAINS).map(([key, domain]) =>
+        fetch('http://127.0.0.1:3847/site/login-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ domain }),
+        })
+          .then(r => r.json())
+          .then(j => ({ key, loggedIn: j?.result?.loggedIn === true }))
+          .catch(() => ({ key, loggedIn: false }))
+      );
+      const results = await Promise.all(checks);
+      let shown = 0;
+      results.forEach(({ key, loggedIn }) => {
+        if (!loggedIn) return;
+        const c = document.querySelector(`.card.${key}`);
+        if (c) { c.style.display = ''; shown++; }
+      });
+      // If nothing's logged in, show a hint instead of an empty grid
+      if (shown === 0) {
+        const grid = document.querySelector('.grid, .platform-grid, .cards, .pane');
+        const hint = document.createElement('div');
+        hint.style.cssText = 'padding:30px;text-align:center;color:rgba(255,255,255,0.4);font-size:13px';
+        hint.textContent = 'No logged-in platforms. Open one from the address bar and sign in — it’ll appear here next time.';
+        (grid || document.body).appendChild(hint);
+      }
+    })();
+
     function switchTab(tab) {
       document.getElementById('pane-platforms').style.display = tab === 'platforms' ? '' : 'none';
       document.getElementById('pane-skills').style.display    = tab === 'skills'    ? '' : 'none';
