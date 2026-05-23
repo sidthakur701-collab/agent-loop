@@ -1114,91 +1114,66 @@ async function handleCommand(cmd) {
 }
 
 function startCommandServer() {
+  // Lazy-loaded so swapping core/eventbrite-api.js doesn't require a server
+  // restart. The other route targets are already module-local.
+  const eb = () => require('./core/eventbrite-api');
+
+  // GET routes — synchronous reads, JSON responses. Each fn returns the body.
+  const GET_ROUTES = {
+    '/skills':      () => loadSkills(),
+    '/loop/list':   () => ({ ok: true, loops: loopRegistry.getLoops(), running: _runningLoopName }),
+    '/skill/list':  () => ({ ok: true, skills: loopRegistry.getSkills() }),
+    '/memory/list': () => ({ ok: true, memories: siteMemoryStore.listMemories() }),
+  };
+
+  // POST routes — accept parsed JSON `payload`, may be async. Return value is
+  // wrapped as { ok: true, result } on success. Throws are wrapped as 500s.
+  const POST_ROUTES = {
+    '/command':                       async (p) => { console.log('[server] command:', p); return handleCommand(p); },
+    '/loop/run':                      (p) => runLoop(p.name, p.params || {}),
+    '/loop/stop':                     ()  => stopLoop(),
+    '/loop/state':                    ()  => getLoopState(),
+    '/loop/config/read':              (p) => readLoopConfig(p.name),
+    '/loop/config/save':              (p) => writeLoopConfig(p.name, p.config || {}),
+    '/loop/draft/save':               (p) => saveLoopDraft(p.manifest || {}),
+    '/loop/drafts/list':              ()  => listLoopDrafts(),
+    '/loop/drafts/delete':            (p) => deleteLoopDraft(p.file),
+    '/loop/drafts/promote':           (p) => promoteLoopDraft(p.file),
+    '/site/login-status':             (p) => getSiteLoginStatus(p.domain),
+    '/eventbrite/credentials/meta':   ()  => eb().getCredentialsMeta(),
+    '/eventbrite/credentials/save':   (p) => eb().saveCredentials(p || {}),
+    '/eventbrite/credentials/clear':  ()  => eb().clearCredentials(),
+    '/eventbrite/orgs/list':          ()  => eb().listOrgsWithStatus(),
+    '/eventbrite/events/list':        (p) => eb().listEvents(p || {}),
+  };
+
   const server = http.createServer(async (req, res) => {
-    // GET routes
-    if (req.method === "GET") {
-      if (req.url === "/skills") {
-        res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
-        return res.end(JSON.stringify(loadSkills()));
-      }
-      if (req.url === "/loop/list") {
-        res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
-        return res.end(JSON.stringify({ ok: true, loops: loopRegistry.getLoops(), running: _runningLoopName }));
-      }
-      if (req.url === "/skill/list") {
-        res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
-        return res.end(JSON.stringify({ ok: true, skills: loopRegistry.getSkills() }));
-      }
-      if (req.url === "/memory/list") {
-        res.writeHead(200, { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" });
-        return res.end(JSON.stringify({ ok: true, memories: siteMemoryStore.listMemories() }));
-      }
+    if (req.method === 'GET' && GET_ROUTES[req.url]) {
+      res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
+      return res.end(JSON.stringify(GET_ROUTES[req.url]()));
     }
-
-    if (req.method !== "POST") {
+    if (req.method !== 'POST' || !POST_ROUTES[req.url]) {
       res.writeHead(404);
       return res.end();
     }
 
-    // Loop routes (POST)
-    const LOOP_ROUTES = new Set(['/loop/run', '/loop/stop', '/loop/state', '/loop/config/read', '/loop/config/save', '/loop/draft/save', '/loop/drafts/list', '/loop/drafts/delete', '/loop/drafts/promote', '/site/login-status', '/eventbrite/credentials/meta', '/eventbrite/credentials/save', '/eventbrite/credentials/clear', '/eventbrite/events/list', '/eventbrite/orgs/list']);
-    const isLoopRoute = LOOP_ROUTES.has(req.url);
-    if (req.url !== "/command" && !isLoopRoute) {
-      res.writeHead(404);
-      return res.end();
-    }
-
-    let body = "";
-    req.on("data", (d) => (body += d));
-    req.on("end", async () => {
+    let body = '';
+    req.on('data', (d) => (body += d));
+    req.on('end', async () => {
       try {
         const payload = body ? JSON.parse(body) : {};
-        let result;
-        if (req.url === "/command") {
-          console.log(`[server] command:`, payload);
-          result = await handleCommand(payload);
-        } else if (req.url === "/loop/run") {
-          result = runLoop(payload.name, payload.params || {});
-        } else if (req.url === "/loop/stop") {
-          result = stopLoop();
-        } else if (req.url === "/loop/state") {
-          result = getLoopState();
-        } else if (req.url === "/loop/config/read") {
-          result = readLoopConfig(payload.name);
-        } else if (req.url === "/loop/config/save") {
-          result = writeLoopConfig(payload.name, payload.config || {});
-        } else if (req.url === "/loop/draft/save") {
-          result = saveLoopDraft(payload.manifest || {});
-        } else if (req.url === "/loop/drafts/list") {
-          result = listLoopDrafts();
-        } else if (req.url === "/loop/drafts/delete") {
-          result = deleteLoopDraft(payload.file);
-        } else if (req.url === "/loop/drafts/promote") {
-          result = promoteLoopDraft(payload.file);
-        } else if (req.url === "/site/login-status") {
-          result = await getSiteLoginStatus(payload.domain);
-        } else if (req.url === "/eventbrite/credentials/meta") {
-          result = await require('./core/eventbrite-api').getCredentialsMeta();
-        } else if (req.url === "/eventbrite/credentials/save") {
-          result = require('./core/eventbrite-api').saveCredentials(payload || {});
-        } else if (req.url === "/eventbrite/credentials/clear") {
-          result = require('./core/eventbrite-api').clearCredentials();
-        } else if (req.url === "/eventbrite/orgs/list") {
-          result = await require('./core/eventbrite-api').listOrgsWithStatus();
-        } else if (req.url === "/eventbrite/events/list") {
-          result = await require('./core/eventbrite-api').listEvents(payload || {});
-        }
-        res.writeHead(200, { "Content-Type": "application/json" });
+        const result = await POST_ROUTES[req.url](payload);
+        res.writeHead(200, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: true, result }));
       } catch (err) {
-        console.error(`[server] error:`, err.message);
-        res.writeHead(500, { "Content-Type": "application/json" });
+        console.error('[server] error:', err.message);
+        res.writeHead(500, { 'Content-Type': 'application/json' });
         res.end(JSON.stringify({ ok: false, error: err.message }));
       }
     });
   });
 
-  server.listen(PORT, "127.0.0.1", () => {
+  server.listen(PORT, '127.0.0.1', () => {
     console.log(`[loop] command server ready on port ${PORT}`);
   });
 }
