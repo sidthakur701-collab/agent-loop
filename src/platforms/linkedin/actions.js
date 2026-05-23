@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 const { getLinkedInPage, getBrowser } = require('../../playwright-bridge');
-const human = require('../../human');
+const human = require('../../../core/human');
 
 const COMPANY_ID = '31243157';
 const ADMIN_URL = `https://www.linkedin.com/company/${COMPANY_ID}/admin/dashboard/?createPageAssets=true`;

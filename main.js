@@ -733,7 +733,7 @@ function createWindow(platform, url, opts = {}) {
       const email = process.env.LINKEDIN_EMAIL, password = process.env.LINKEDIN_PASSWORD;
       if (!email || !password) return;
       console.log('[auto-login] LinkedIn session expired — logging in...');
-      const human = require('./src/human');
+      const human = require('./core/human');
       await human.delay(1500, 2500);
       try {
         await human.clickSelector(wc, '#username'); await human.delay(300, 600);
